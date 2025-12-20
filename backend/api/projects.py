@@ -3,7 +3,7 @@ import re
 import logging
 from fastapi import APIRouter, HTTPException
 from typing import List, Dict
-from models import ProjectConfig, ProjectState, ProjectSettings, RequirementLevel
+from models import ProjectConfig, ProjectState, ProjectSettings, RequirementGrouping
 from storage import GitStorage
 
 # Configure logging
@@ -144,43 +144,42 @@ def update_project_settings(name: str, settings: ProjectSettings):
         logger.error(f"Error updating settings for project {name}: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to update project settings")
 
-@router.put("/{name}/levels", response_model=List[RequirementLevel])
-def update_requirement_levels(name: str, levels: List[RequirementLevel]):
-    """Update requirement levels for a project."""
+@router.put("/{name}/groupings", response_model=List[RequirementGrouping])
+def update_project_groupings(name: str, groupings: List[RequirementGrouping]):
+    """Update requirement groupings for a project."""
     try:
         project_path = os.path.join(PROJECTS_ROOT, name)
         if not os.path.exists(project_path):
             logger.warning(f"Project not found: {name}")
             raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
         
-        # Validate levels
-        if not levels:
-            raise HTTPException(status_code=400, detail="At least one requirement level is required")
+        # Validate groupings
+        if not groupings:
+            raise HTTPException(status_code=400, detail="At least one requirement grouping is required")
         
-        # Check for duplicate level names
-        level_names = [level.name for level in levels]
-        if len(level_names) != len(set(level_names)):
-            raise HTTPException(status_code=400, detail="Duplicate level names are not allowed")
+        # Check for duplicate grouping names
+        group_names = [g.name for g in groupings]
+        if len(group_names) != len(set(group_names)):
+            raise HTTPException(status_code=400, detail="Duplicate grouping names are not allowed")
         
-        logger.info(f"Updating requirement levels for project: {name}")
-        logger.info(f"Updating requirement levels for project: {name}")
+        logger.info(f"Updating requirement groupings for project: {name}")
         with GitStorage(project_path) as storage:
             state = storage.load_project()
             
-            # Update levels
-            state.config.levels = levels
+            # Update groupings
+            state.config.groupings = groupings
             
             # Save and commit
             storage.save_draft(state)
-            storage.commit(f"Updated requirement levels")
+            storage.commit(f"Updated requirement groupings")
         
-        logger.info(f"Successfully updated {len(levels)} requirement levels for project: {name}")
-        return levels
+        logger.info(f"Successfully updated {len(groupings)} requirement groupings for project: {name}")
+        return groupings
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating levels for project {name}: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to update requirement levels")
+        logger.error(f"Error updating groupings for project {name}: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to update requirement groupings")
 
 @router.put("/{name}/categories", response_model=Dict[str, List[str]])
 def update_project_categories(name: str, categories: Dict[str, List[str]]):

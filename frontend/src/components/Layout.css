@@ -1,44 +1,111 @@
-.layout-container {
+.app-container {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
 }
 
-.layout-header {
-  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
-  color: white;
-  padding: var(--spacing-lg) var(--spacing-2xl);
-  box-shadow: var(--shadow-lg);
-  position: sticky;
-  top: 0;
-  z-index: 100;
+.user-profile-floating {
+  position: fixed;
+  top: 15px;
+  right: 15px;
+  z-index: 1000;
 }
 
-.layout-header h1 {
-  color: white;
-  font-size: 1.75rem;
-  font-weight: 700;
-  margin: 0;
+.user-profile {
+  position: relative;
+}
+
+.profile-icon {
+  background: white;
+  border: 1px solid #e1e4e8;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
-  gap: var(--spacing-md);
+  justify-content: center;
+  font-size: 1.2rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-.layout-header h1::before {
-  content: '🔧';
-  font-size: 2rem;
+.profile-icon:hover {
+  background: #f8f9fa;
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
-.layout-content {
+.profile-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 8px;
+  background: white;
+  border: 1px solid #e1e4e8;
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  min-width: 200px;
+  z-index: 1001;
+  animation: slideFadeIn 0.2s ease-out;
+}
+
+@keyframes slideFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.profile-user-info {
+  padding: 12px 16px;
+  background: #f8f9fa;
+  border-radius: 8px 8px 0 0;
+  border-bottom: 1px solid #e1e4e8;
+}
+
+.user-name {
+  font-weight: 600;
+  color: #2c3e50;
+  display: block;
+}
+
+.profile-menu-divider {
+  height: 1px;
+  background: #e1e4e8;
+}
+
+.profile-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  color: #495057;
+  text-decoration: none;
+  transition: background 0.2s;
+  font-weight: 500;
+}
+
+.profile-menu-item:hover {
+  background: #f1f3f5;
+  color: #007bff;
+}
+
+.app-content {
   flex: 1;
-  padding: var(--spacing-2xl);
-  max-width: 1400px;
+  max-width: 100%;
   width: 100%;
-  margin: 0 auto;
+  min-height: 100vh;
 }
 
 @media (max-width: 768px) {
-  .layout-content {
-    padding: var(--spacing-lg);
+  .user-profile-floating {
+    top: 10px;
+    left: 10px;
   }
 }

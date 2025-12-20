@@ -51,15 +51,39 @@ function ProjectDashboard() {
                         </div>
                         {requirementsExpanded && (
                             <div className="nav-tree-children">
-                                {levels.map((level, index) => (
-                                    <Link
-                                        key={level.id || index}
-                                        to={`/project/${projectName}/requirements/${encodeURIComponent(level.name)}`}
-                                        className={`nav-tree-child ${location.pathname.includes(`/requirements/${encodeURIComponent(level.name)}`) ? 'active' : ''}`}
-                                    >
-                                        {level.name}
-                                    </Link>
-                                ))}
+                                {/* Group groupings by level for nested display logic */}
+                                {(() => {
+                                    // Handle legacy 'levels' vs new 'groupings'
+                                    const groupings = projectData.config.groupings || projectData.config.levels.map((l, idx) => ({
+                                        name: typeof l === 'string' ? l : l.name,
+                                        level: idx + 1
+                                    }));
+
+                                    // Group by level
+                                    const byLevel = {};
+                                    let maxLevel = 0;
+                                    groupings.forEach(g => {
+                                        const lvl = g.level || 1;
+                                        if (!byLevel[lvl]) byLevel[lvl] = [];
+                                        byLevel[lvl].push(g);
+                                        if (lvl > maxLevel) maxLevel = lvl;
+                                    });
+
+                                    // Helper for recursive rendering if we had true parent-child config,
+                                    // but here 'level 2' is conceptually under 'level 1'.
+                                    // We will render them simply indented by level.
+
+                                    return groupings.sort((a, b) => (a.level || 0) - (b.level || 0)).map(group => (
+                                        <Link
+                                            key={group.name}
+                                            to={`/project/${projectName}/requirements/${encodeURIComponent(group.name)}`}
+                                            className={`nav-tree-child ${location.pathname.includes(`/requirements/${encodeURIComponent(group.name)}`) ? 'active' : ''}`}
+                                            style={{ paddingLeft: `${(group.level || 1) * 20}px` }}
+                                        >
+                                            <span className="group-level-indicator">{group.level}</span> {group.name}
+                                        </Link>
+                                    ));
+                                })()}
                             </div>
                         )}
                     </div>

@@ -1,5 +1,8 @@
 # Agent Instructions for SEALMit
 
+Strictly follow the following workflow: 
+Instruction -> Design Doc Update -> Implementation
+
 ## Project Identity
 - **Name**: SEALMit (Note the specific capitalization).
 - **Description**: Engineering Lifecycle Management (ELM) application.
@@ -33,7 +36,7 @@
 
 Make sure that architecture.md and readme.md are always in your memory.
 
-When new features or changes are added, first update the requirements, architecture and detailed design md documents as appropriate (some requests may only impact design details).
+When new features are added or changes are made, first update the REQUIREMENTS.md, ARCHITECTURE.md, DETAILED_DESIGN_BACKEND.md and DETAILED_DESIGN_FRONTEND.md documents as appropriate (some requests may only impact design details).
 Then implement the features or changes remembering to update the tests, readme and knowledge base
 
 Make sure all tests pass, and the run specific end to end tests specific to what was added or changed.

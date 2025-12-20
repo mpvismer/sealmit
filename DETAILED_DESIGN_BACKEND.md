@@ -177,11 +177,21 @@ class VerificationActivity(BaseArtifact):
 
 ### 3.4 Project Models
 
+#### RequirementGrouping
+```python
+class RequirementGrouping(BaseModel):
+    name: str                         # e.g., "User", "System"
+    description: Optional[str] = None # Description of what this grouping entails
+    level: int = 1                    # Hierarchy level (1=Top, 2=Sub, etc.)
+```
+
+**Purpose**: Defines a level in the requirement hierarchy.
+
 #### ProjectConfig
 ```python
 class ProjectConfig(BaseModel):
     name: str                         # Project name (unique identifier)
-    levels: List[str] = ["User", "System"]  # Requirement levels
+    groupings: List[RequirementGrouping] # Hierarchical requirement groupings
     risk_matrix: Dict[str, Any] = {}  # Risk assessment configuration
 ```
 

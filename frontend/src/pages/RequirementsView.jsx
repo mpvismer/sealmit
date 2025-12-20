@@ -13,6 +13,7 @@ function RequirementsView() {
     const [loading, setLoading] = useState(true);
     const [editingId, setEditingId] = useState(null);
     const [error, setError] = useState(null);
+    const [validationError, setValidationError] = useState(null);
     const [showAddForm, setShowAddForm] = useState(false);
     const [config, setConfig] = useState(null);
     const [selectedRequirement, setSelectedRequirement] = useState(null);
@@ -40,10 +41,17 @@ function RequirementsView() {
             setArtifacts(projectData.artifacts);
             setConfig(projectData.config);
 
-            // Extract levels
-            const normalizedLevels = projectData.config.levels.map(l =>
-                typeof l === 'string' ? { name: l, description: '', id: l } : l
-            );
+            // Extract levels/groupings
+            const rawGroupings = projectData.config.groupings || projectData.config.levels || [];
+            const normalizedLevels = rawGroupings.map((l, idx) => {
+                if (typeof l === 'string') {
+                    return { name: l, description: '', id: l, level: idx + 1 };
+                }
+                return { ...l, level: l.level || (idx + 1) };
+            });
+            // Sort by level
+            normalizedLevels.sort((a, b) => a.level - b.level);
+
             setLevels(normalizedLevels);
 
             // Set default level if not set
@@ -63,6 +71,40 @@ function RequirementsView() {
         }
     };
 
+    const validateRequirement = (req, currentLevels, allReqs) => {
+        if (!req.level) return { valid: false, message: 'Level is required' };
+
+        const levelIndex = currentLevels.findIndex(l => l.name === req.level);
+        if (levelIndex === -1) return { valid: false, message: 'Invalid level' };
+
+        // 1. Single Parent Rule
+        if (settings.enforce_single_parent && req.parent_ids && req.parent_ids.length > 1) {
+            return { valid: false, message: 'Multiple parents not allowed' };
+        }
+
+        // 2. Orphan Rule & Hierarchy Rule
+        if (levelIndex > 0) {
+            // Should have a parent
+            if (!req.parent_ids || req.parent_ids.length === 0) {
+                if (settings.prevent_orphans_at_lower_levels) {
+                    return { valid: false, message: 'Orphan requirement (missing parent)' };
+                }
+            } else {
+                // Check if parents are from the correct level (immediate upper level)
+                const parentLevelName = currentLevels[levelIndex - 1].name;
+                // We need to look up parent objects. 'allReqs' is the artifacts map.
+                for (const pid of req.parent_ids) {
+                    const parent = allReqs[pid];
+                    if (parent && parent.level !== parentLevelName) {
+                        return { valid: false, message: `Invalid parent level. Expected parent from '${parentLevelName}'` };
+                    }
+                }
+            }
+        }
+
+        return { valid: true };
+    };
+
     useEffect(() => {
         fetchData();
     }, [projectName, levelName]);
@@ -70,6 +112,18 @@ function RequirementsView() {
     const handleSave = async (e) => {
         e.preventDefault();
         setError(null);
+        setValidationError(null);
+
+        // Run validation
+        const validation = validateRequirement({
+            ...newReq,
+            parent_ids: newReq.parent_ids
+        }, levels, artifacts);
+
+        if (!validation.valid) {
+            setValidationError(validation.message);
+            return;
+        }
 
         const payload = {
             type: 'requirement',
@@ -129,9 +183,11 @@ function RequirementsView() {
         setShowAddForm(true);
     };
 
+
     const handleCancel = () => {
         setShowAddForm(false);
         setEditingId(null);
+        setValidationError(null);
         setNewReq({
             title: '',
             description: '',
@@ -181,8 +237,14 @@ function RequirementsView() {
         : requirements;
 
     // Build tree structure for selected level
+    // Modified to include items with parents NOT in the current list as roots
     const buildTree = (reqs) => {
-        const rootReqs = reqs.filter(r => !r.parent_ids || r.parent_ids.length === 0);
+        const rootReqs = reqs.filter(r => {
+            if (!r.parent_ids || r.parent_ids.length === 0) return true;
+            // If none of the parents exist in the current filtered list, treat as root for this view
+            const hasParentInView = r.parent_ids.some(pid => reqs.some(x => x.id === pid));
+            return !hasParentInView;
+        });
 
         const buildChildren = (parentId) => {
             return reqs.filter(r => r.parent_ids && r.parent_ids.includes(parentId));
@@ -217,6 +279,7 @@ function RequirementsView() {
                 {showAddForm && (
                     <form onSubmit={handleSave} className="add-form">
                         <h3>{editingId ? 'Edit Requirement' : 'New Requirement'}</h3>
+                        {validationError && <div className="validation-error">{validationError}</div>}
                         <div className="form-group">
                             <label>Title</label>
                             <input
@@ -273,9 +336,22 @@ function RequirementsView() {
                             >
                                 {!settings.enforce_single_parent && <option value="">None (Hold Ctrl/Cmd to select multiple)</option>}
                                 {settings.enforce_single_parent && <option value="">None</option>}
-                                {requirements.filter(r => r.id !== editingId).map(r => (
-                                    <option key={r.id} value={r.id}>{r.level}: {r.title}</option>
-                                ))}
+                                {settings.enforce_single_parent && <option value="">None</option>}
+                                {(() => {
+                                    // Filter parents to only show valid levels (immediate upper level)
+                                    const currentLevelIndex = levels.findIndex(l => l.name === newReq.level);
+                                    let validParentLevelName = null;
+                                    if (currentLevelIndex > 0) {
+                                        validParentLevelName = levels[currentLevelIndex - 1].name;
+                                    }
+
+                                    return requirements
+                                        .filter(r => r.id !== editingId)
+                                        .filter(r => !validParentLevelName || r.level === validParentLevelName)
+                                        .map(r => (
+                                            <option key={r.id} value={r.id}>{r.level}: {r.title}</option>
+                                        ));
+                                })()}
                             </select>
                         </div>
 
@@ -319,6 +395,9 @@ function RequirementsView() {
                                 requirement={req}
                                 getChildren={getChildren}
                                 artifacts={artifacts}
+                                levels={levels}
+                                settings={settings}
+                                validateRequirement={validateRequirement}
                                 onSelect={setSelectedRequirement}
                                 onEdit={handleEdit}
                                 onDelete={handleDelete}
@@ -332,10 +411,12 @@ function RequirementsView() {
     );
 }
 
-function RequirementTreeNode({ requirement, getChildren, artifacts, onSelect, onEdit, onDelete, selected, depth = 0 }) {
+function RequirementTreeNode({ requirement, getChildren, artifacts, levels, settings, validateRequirement, onSelect, onEdit, onDelete, selected, depth = 0 }) {
     const [expanded, setExpanded] = useState(true);
     const children = getChildren(requirement.id);
     const hasChildren = children.length > 0;
+
+    const validation = validateRequirement(requirement, levels, artifacts);
 
     return (
         <div className="tree-node" style={{ marginLeft: `${depth * 20}px` }}>
@@ -361,6 +442,9 @@ function RequirementTreeNode({ requirement, getChildren, artifacts, onSelect, on
                                 <span className="node-category">{requirement.category}</span>
                             )}
                             <span className="node-title">{requirement.title}</span>
+                            {!validation.valid && (
+                                <span className="warning-icon" title={validation.message}>⚠️</span>
+                            )}
                         </div>
                         {selected && (
                             <div className="node-details">
@@ -417,6 +501,9 @@ function RequirementTreeNode({ requirement, getChildren, artifacts, onSelect, on
                             requirement={child}
                             getChildren={getChildren}
                             artifacts={artifacts}
+                            levels={levels}
+                            settings={settings}
+                            validateRequirement={validateRequirement}
                             onSelect={onSelect}
                             onEdit={onEdit}
                             onDelete={onDelete}

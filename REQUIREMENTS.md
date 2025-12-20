@@ -1,5 +1,43 @@
 # SEALMit - System Requirements Specification
 
+## Table of Contents
+
+- [1. Introduction](#1-introduction)
+    - [1.1 Purpose](#11-purpose)
+    - [1.2 Scope](#12-scope)
+    - [1.3 Business Context](#13-business-context)
+    - [1.4 Requirement Documentation Standards](#14-requirement-documentation-standards)
+- [2. Stakeholders](#2-stakeholders)
+    - [2.1 Primary Users](#21-primary-users)
+    - [2.2 Secondary Users](#22-secondary-users)
+- [3. Functional Requirements](#3-functional-requirements)
+    - [3.1 Project Management](#31-project-management)
+    - [3.2 Requirements Management](#32-requirements-management)
+    - [3.3 Risk Management](#33-risk-management)
+    - [3.4 Verification Management](#34-verification-management)
+    - [3.5 Traceability](#35-traceability)
+    - [3.6 Version Control](#36-version-control)
+    - [3.7 Data Storage](#37-data-storage)
+    - [3.8 Multi-User Collaboration](#38-multi-user-collaboration)
+    - [3.9 AI Assistant](#39-ai-assistant)
+    - [3.10 Export and Reporting](#310-export-and-reporting)
+    - [3.11 User Management](#311-user-management)
+    - [3.12 User Interface](#312-user-interface)
+- [4. Non-Functional Requirements](#4-non-functional-requirements)
+    - [4.1 Performance](#41-performance)
+    - [4.2 Usability](#42-usability)
+    - [4.3 Reliability](#43-reliability)
+    - [4.4 Maintainability](#44-maintainability)
+    - [4.5 Portability](#45-portability)
+    - [4.6 Security](#46-security)
+- [5. Constraints](#5-constraints)
+    - [5.1 Technology Constraints](#51-technology-constraints)
+    - [5.2 Deployment Constraints](#52-deployment-constraints)
+    - [5.3 Design Constraints](#53-design-constraints)
+- [6. Success Criteria](#6-success-criteria)
+- [7. Future Enhancements](#7-future-enhancements)
+- [8. Glossary](#8-glossary)
+
 ## 1. Introduction
 
 ### 1.1 Purpose
@@ -70,12 +108,12 @@ The justification field helps stakeholders understand the rationale behind each 
 |----|-------------|----------|---------------|
 | **FR-PM-001** | The system SHALL allow users to create new projects with configurable settings | High | Projects have different needs; configurable settings ensure the tool adapts to each project's methodology |
 | **FR-PM-002** | The system SHALL support multiple concurrent projects | High | Organizations typically manage multiple projects simultaneously |
-| **FR-PM-003** | The system SHALL allow users to configure requirement levels per project (e.g., User, System, Performance) | High | Different projects use different requirement taxonomies and decomposition strategies |
+| **FR-PM-003** | The system SHALL allow users to configure requirement groupings per project (e.g., User, System, Performance) | High | Different projects use different requirement taxonomies and decomposition strategies |
 | **FR-PM-004** | The system SHALL display a list of all available projects | High | Users need to navigate between projects easily |
 | **FR-PM-005** | The system SHALL provide a dashboard view for each project showing key metrics | Medium | Provides quick overview of project status and health |
-| **FR-PM-006** | The system SHALL provide a per-project interface for editing requirement level titles | High | Allows customization of requirement level names to match project terminology |
-| **FR-PM-007** | The system SHALL provide a per-project interface for adding and removing requirement levels | High | Projects may need different numbers of requirement levels based on complexity |
-| **FR-PM-008** | The system SHALL support a description field for each requirement level | High | Helps document the purpose of each level for team understanding and AI assistance |
+| **FR-PM-006** | The system SHALL provide a per-project interface for editing requirement grouping titles | High | Allows customization of requirement grouping names to match project terminology |
+| **FR-PM-007** | The system SHALL provide a per-project interface for adding and removing requirement groupings | High | Projects may need different numbers of requirement levels/groupings based on complexity |
+| **FR-PM-008** | The system SHALL support a description field for each requirement grouping | High | Helps document the purpose of each level for team understanding and AI assistance |
 | **FR-PM-009** | The system SHALL provide a per-project settings page | High | Centralizes project configuration for easy management |
 | **FR-PM-010** | Each project setting SHALL include a title and detailed description | Medium | Ensures users understand the purpose and impact of each setting |
 | **FR-PM-011** | The system SHALL provide a setting to enforce single parent per requirement | Medium | Allows projects to enforce clean requirement hierarchies when desired |

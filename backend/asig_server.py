@@ -49,5 +49,5 @@ else:
 
 if __name__ == "__main__":
     import uvicorn
-    # Running on 8083 to avoid conflict with previous stuck process
-    uvicorn.run(app, host="0.0.0.0", port=8083)
+    # Running on 8080 to avoid conflict with previous stuck process
+    uvicorn.run(app, host="0.0.0.0", port=8080)

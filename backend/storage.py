@@ -65,15 +65,13 @@ class GitStorage:
             config_root = ET.Element("ProjectConfig")
             ET.SubElement(config_root, "Name").text = state.config.name
             
-            # Save Levels
-            levels_elem = ET.SubElement(config_root, "Levels")
-            for level in state.config.levels:
-                if isinstance(level, RequirementLevel):
-                    level_elem = ET.SubElement(levels_elem, "Level")
-                    ET.SubElement(level_elem, "Name").text = level.name
-                    ET.SubElement(level_elem, "Description").text = level.description
-                else:
-                    ET.SubElement(levels_elem, "Level").text = level
+            # Save Groupings
+            groupings_elem = ET.SubElement(config_root, "Groupings")
+            for group in state.config.groupings:
+                group_elem = ET.SubElement(groupings_elem, "Grouping")
+                ET.SubElement(group_elem, "Name").text = group.name
+                ET.SubElement(group_elem, "Description").text = group.description
+                ET.SubElement(group_elem, "Level").text = str(group.level)
             
             # Save Settings
             settings_elem = ET.SubElement(config_root, "Settings")
@@ -109,22 +107,23 @@ class GitStorage:
 
             # Group Artifacts
             # Create map of level name to ID
-            level_map = {}
-            for lvl in state.config.levels:
-                if isinstance(lvl, RequirementLevel):
-                    level_map[lvl.name] = lvl.id
-                # If it's a string (legacy), we don't have an ID, so we might fallback to name or generate one?
-                # Ideally we should migrate strings to RequirementLevel objects.
-                # For now, if it's a string, we treat it as name and ID.
+            # Not strictly needed anymore if we just assume 'name' matches 'level' field in artifact.
+            # But let's keep consistent grouping logic by artifact level name.
             
             grouped_artifacts: Dict[str, List[BaseArtifact]] = {}
             for artifact in state.artifacts.values():
-                key = self._get_artifact_group_key(artifact, level_map)
+                key = self._get_artifact_group_key(artifact, None) # Pass None map as we rely on names
                 if key not in grouped_artifacts:
                     grouped_artifacts[key] = []
                 grouped_artifacts[key].append(artifact)
 
             # Save Artifact Groups
+            # First clean up old XMLs? Or just overwrite?
+            # Creating new files might leave orphans if names changed.
+            # Safest to clean up specific patterns or just overwrite.
+            # Assuming overwrite for now, but really we should unlink old files if we knew what they were.
+            # However, logic above iterates strictly over known keys.
+            
             for f in os.listdir(self.artifacts_path):
                 if f.endswith(".xml"):
                     os.remove(os.path.join(self.artifacts_path, f))
@@ -139,9 +138,7 @@ class GitStorage:
 
     def _get_artifact_group_key(self, artifact: BaseArtifact, level_map: Dict[str, str] = None) -> str:
         if isinstance(artifact, Requirement):
-            if level_map and artifact.level in level_map:
-                return f"requirement_{level_map[artifact.level]}"
-            # Fallback if level name not in map (e.g. legacy or mismatch)
+            # Currently artifact.level stores the NAME of the level/grouping
             return f"requirement_{artifact.level}"
         return artifact.type.value
 
@@ -149,7 +146,7 @@ class GitStorage:
         # Sanitize filename
         safe_key = "".join(c for c in key if c.isalnum() or c in ('_', '-'))
         if key.startswith("requirement_"):
-            # key is requirement_{id} or requirement_{name}
+            # key is requirement_{name}
             suffix = safe_key.replace('requirement_', '')
             return f"requirements_{suffix}.xml"
         elif key == "risk_hazard":
@@ -228,21 +225,44 @@ class GitStorage:
             root = tree.getroot()
             name = root.find("Name").text
             
-            # Load levels
-            levels = []
-            levels_elem = root.find("Levels")
-            if levels_elem is not None:
-                for level_elem in levels_elem.findall("Level"):
+            # Load groupings (with fallback to legacy Levels)
+            groupings = []
+            groupings_elem = root.find("Groupings")
+            legacy_levels_elem = root.find("Levels")
+            
+            if groupings_elem is not None:
+                # Modern structure
+                for group_elem in groupings_elem.findall("Grouping"):
+                    name_elem = group_elem.find("Name")
+                    desc_elem = group_elem.find("Description")
+                    level_elem = group_elem.find("Level")
+                    
+                    groupings.append(RequirementGrouping(
+                        name=name_elem.text,
+                        description=(desc_elem.text or "") if desc_elem is not None else "",
+                        level=int(level_elem.text) if level_elem is not None else 1
+                    ))
+            elif legacy_levels_elem is not None:
+                # Legacy structure - migrate on load
+                idx = 1
+                for level_elem in legacy_levels_elem.findall("Level"):
                     name_elem = level_elem.find("Name")
                     if name_elem is not None:
                         desc_elem = level_elem.find("Description")
-                        levels.append(RequirementLevel(
+                        groupings.append(RequirementGrouping(
                             name=name_elem.text,
-                            description=(desc_elem.text or "") if desc_elem is not None else ""
+                            description=(desc_elem.text or "") if desc_elem is not None else "",
+                            level=idx
                         ))
                     else:
-                        levels.append(RequirementLevel(name=level_elem.text, description=""))
-            
+                        # Even simpler legacy <Level>String</Level>
+                        groupings.append(RequirementGrouping(
+                            name=level_elem.text,
+                            description="",
+                            level=idx
+                        ))
+                    idx += 1
+
             # Load settings
             settings = ProjectSettings()
             settings_elem = root.find("Settings")
@@ -263,7 +283,7 @@ class GitStorage:
                     cats = [c.text for c in group_elem.findall("Category")]
                     categories[key] = cats
             
-            config = ProjectConfig(name=name, levels=levels, settings=settings, categories=categories)
+            config = ProjectConfig(name=name, groupings=groupings, settings=settings, categories=categories)
 
             # Load Traces
             traces = []

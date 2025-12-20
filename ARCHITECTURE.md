@@ -248,9 +248,10 @@ classDiagram
         +List~Trace~ traces
     }
     
-    class RequirementLevel {
+    class RequirementGrouping {
         +String name
         +String description
+        +Integer level
     }
     
     class ProjectSettings {
@@ -260,7 +261,7 @@ classDiagram
     
     class ProjectConfig {
         +String name
-        +List~RequirementLevel~ levels
+        +List~RequirementGrouping~ groupings
         +Dict risk_matrix
         +ProjectSettings settings
     }
@@ -272,7 +273,7 @@ classDiagram
     ProjectState --> ProjectConfig
     ProjectState --> BaseArtifact
     ProjectState --> Trace
-    ProjectConfig --> RequirementLevel
+    ProjectConfig --> RequirementGrouping
     ProjectConfig --> ProjectSettings
 ```
 

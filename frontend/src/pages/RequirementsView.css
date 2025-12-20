@@ -1,6 +1,6 @@
 .requirements-view {
-    padding: 20px;
-    height: calc(100vh - 60px);
+    padding: 10px 20px;
+    height: 100vh;
     overflow-y: auto;
 }
 
@@ -143,6 +143,13 @@
 .node-parents {
     margin-top: 8px;
     font-size: 0.85rem;
+}
+
+.warning-icon {
+    font-size: 1.1rem;
+    margin-left: 8px;
+    cursor: help;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.1));
 }
 
 .node-parents strong {

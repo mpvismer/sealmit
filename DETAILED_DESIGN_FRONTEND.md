@@ -113,21 +113,21 @@ App (Router)
 
 **File**: `components/Layout.jsx`
 
-**Purpose**: Application shell with header and AI assistant.
+**Purpose**: Application shell providing maximum screen space by removing the fixed header and replacing it with floating interface elements.
 
 **Structure**:
 ```jsx
 function Layout() {
+  const [showProfileMenu, setShowProfileMenu] = React.useState(false);
+  
   return (
     <div className="app-container">
-      <header className="app-header">
-        <div className="logo">
-          <Link to="/">SealMit</Link>
-        </div>
-        <nav>{/* Global nav items */}</nav>
-      </header>
+      <div className="user-profile-floating">
+          {/* Floating User Icon & Dropdown Menu */}
+          {/* Top-left position to maximize center space */}
+      </div>
       <main className="app-content">
-        <Outlet />  {/* Child routes render here */}
+        <Outlet />  {/* Content starts from the very top */}
       </main>
       <Assistant />
     </div>
@@ -136,11 +136,12 @@ function Layout() {
 ```
 
 **Key Features**:
-- **Header**: Logo with link to home
-- **Outlet**: React Router outlet for child routes
-- **Assistant**: Floating AI chat interface
+- **Floating User Menu**: Fixed in the top-left corner. Provides access to "Change Project".
+- **Maximized Space**: No fixed header bar; content utilizes 100% of the vertical space.
+- **Outlet**: React Router outlet for child routes.
+- **Assistant**: Floating AI chat interface in the bottom-right.
 
-**Styling**: Minimal layout CSS for flexbox structure.
+**Styling**: Floating elements use `position: fixed` with high z-index to stay above main content.
 
 ---
 
@@ -174,7 +175,10 @@ const handleCreateProject = async (e) => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ 
       name: newProjectName, 
-      levels: ['User', 'System'] 
+      groupings: [
+        { name: 'User', level: 1 },
+        { name: 'System', level: 2 }
+      ]
     })
   });
   if (res.ok) {
@@ -198,12 +202,12 @@ const handleCreateProject = async (e) => {
 
 **File**: `pages/ProjectDashboard.jsx`
 
-**Purpose**: Project overview with tabbed navigation to different views.
+**Purpose**: Project overview with sidebar navigation including expandable requirements tree.
 
 **State**:
 ```jsx
-const [activeTab, setActiveTab] = useState('requirements');
 const [projectData, setProjectData] = useState(null);
+const [requirementsExpanded, setRequirementsExpanded] = useState(true);
 ```
 
 **API Integration**:
@@ -217,26 +221,28 @@ useEffect(() => {
 }, [projectName]);
 ```
 
-**Tab Navigation**:
-```jsx
-<div className="tabs">
-  <button onClick={() => setActiveTab('requirements')}>Requirements</button>
-  <button onClick={() => setActiveTab('risks')}>Risks</button>
-  <button onClick={() => setActiveTab('verification')}>Verification</button>
-</div>
+**Sidebar Navigation**:
+- **Overview**: Link to project root
+- **Requirements Tree**: Expandable section listing all requirement levels
+- **Risk Management**: Link to Risk view
+- **Verification**: Link to Verification view
+- **Settings**: Link to Project Settings
 
-<div className="tab-content">
-  {activeTab === 'requirements' && <RequirementsView projectData={projectData} />}
-  {activeTab === 'risks' && <RiskView projectData={projectData} />}
-  {activeTab === 'verification' && <VerificationView projectData={projectData} />}
+**Structure**:
+```jsx
+<div className="dashboard-container">
+    <aside className="dashboard-sidebar">
+        {/* Navigation Links */}
+    </aside>
+    <main className="dashboard-content">
+        <Routes>
+             {/* Child Routes */}
+        </Routes>
+    </main>
 </div>
 ```
 
-**Props Passed to Views**:
-- `projectData`: Complete ProjectState object
-- `projectName`: Project name from URL parameter
-
-**Styling**: Tab bar with active state, content area.
+**Styling**: Sidebar layout with main content area.
 
 ---
 
@@ -244,62 +250,31 @@ useEffect(() => {
 
 **File**: `pages/RequirementsView.jsx`
 
-**Purpose**: Display and manage requirements in hierarchical structure.
+**Purpose**: Display and manage requirements for a specific level.
 
 **State**:
 ```jsx
-const [requirements, setRequirements] = useState([]);
-const [showCreateForm, setShowCreateForm] = useState(false);
-const [newRequirement, setNewRequirement] = useState({
-  title: '',
-  description: '',
-  level: 'User',
-  parent_id: null
-});
+const [artifacts, setArtifacts] = useState({});
+const [loading, setLoading] = useState(true);
+// ... form states
 ```
 
-**Data Processing**:
-```jsx
-// Filter requirements from artifacts
-useEffect(() => {
-  if (projectData?.artifacts) {
-    const reqs = Object.values(projectData.artifacts)
-      .filter(a => a.type === 'requirement');
-    setRequirements(reqs);
-  }
-}, [projectData]);
-```
+**Level Handling**:
+- Retrieves `levelName` from URL using `useParams()`
+- Filters requirements based on the selected level
 
-**Create Requirement**:
-```jsx
-const handleCreateRequirement = async (e) => {
-  e.preventDefault();
-  const res = await fetch(
-    `http://localhost:8000/api/artifacts/${projectName}/artifacts`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        type: 'requirement',
-        ...newRequirement
-      })
-    }
-  );
-  if (res.ok) {
-    // Refresh project data
-  }
-};
-```
+**Key Features**:
+- **Tree View**: Hierarchical display of requirements
+- **CRUD Operations**: Create, Read, Update, Delete
+- **Delete with Confirmation**: "Are you sure?" dialog before deletion
+- **Traceability**: Display parent/child relationships
 
 **UI Elements**:
-- **Requirements List**: Hierarchical display with parent-child relationships
-- **Create Button**: Toggle form visibility
-- **Create Form**: Fields for title, description, level, parent
-- **Requirement Cards**: Display individual requirements
+- **Requirements Tree**: Recursive `RequirementTreeNode` components
+- **Buttons**: Edit (Pen), Delete (Trash Can)
+- **Forms**: Add/Edit Requirement modal/form
 
-**Hierarchy Display**: Requirements with `parent_id` are indented under their parent.
-
-**Styling**: Tree-like structure with indentation, form styling.
+**Styling**: Single-column layout (sidebar moved to Dashboard).
 
 ---
 

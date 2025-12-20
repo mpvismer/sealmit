@@ -59,11 +59,12 @@ class VerificationActivity(BaseArtifact):
     setup: Optional[str] = None
     passed: bool = False
 
-class RequirementLevel(BaseModel):
-    """Requirement level with name and description."""
+class RequirementGrouping(BaseModel):
+    """Requirement grouping with name, description, and hierarchical level."""
     id: str = Field(default_factory=lambda: str(uuid.uuid4())[:8])
     name: str
     description: str = ""
+    level: int = 1
 
 class ProjectSettings(BaseModel):
     """Project-wide settings for validation and behavior."""
@@ -72,23 +73,28 @@ class ProjectSettings(BaseModel):
 
 class ProjectConfig(BaseModel):
     name: str
-    levels: List[Union[str, RequirementLevel]] = Field(default_factory=lambda: [
-        RequirementLevel(id="lvl_user", name="User", description="User-facing requirements"),
-        RequirementLevel(id="lvl_system", name="System", description="System-level requirements")
+    groupings: List[RequirementGrouping] = Field(default_factory=lambda: [
+        RequirementGrouping(id="grp_user", name="User", description="User-facing requirements", level=1),
+        RequirementGrouping(id="grp_sys", name="System", description="System-level requirements", level=2)
     ])
     categories: Dict[str, List[str]] = Field(default_factory=dict)  # Mapping of artifact type/level key to list of categories
     risk_matrix: Dict[str, Any] = {}
     settings: ProjectSettings = Field(default_factory=ProjectSettings)
     
+    def get_grouping_names(self) -> List[str]:
+        """Get list of grouping names."""
+        return [g.name for g in self.groupings]
+    
+    # Deprecated/Alias for backward compatibility if needed, or remove if safe
     def get_level_names(self) -> List[str]:
-        """Get list of level names, handling both old (str) and new (RequirementLevel) formats."""
-        return [level.name if isinstance(level, RequirementLevel) else level for level in self.levels]
+        return self.get_grouping_names()
     
     def get_top_level_name(self) -> Optional[str]:
-        """Get the name of the top-level requirement level."""
-        if self.levels:
-            first_level = self.levels[0]
-            return first_level.name if isinstance(first_level, RequirementLevel) else first_level
+        """Get the name of the top-level grouping (level 1)."""
+        # Find grouping with lowest level number (should be 1)
+        if self.groupings:
+            sorted_groups = sorted(self.groupings, key=lambda g: g.level)
+            return sorted_groups[0].name
         return None
 
 class ProjectState(BaseModel):
