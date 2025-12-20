@@ -27,6 +27,7 @@ class BaseArtifact(BaseModel):
     type: ArtifactType
     title: str
     description: Optional[str] = None
+    category: Optional[str] = None
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
     attributes: Dict[str, Any] = Field(default_factory=dict)
@@ -60,6 +61,7 @@ class VerificationActivity(BaseArtifact):
 
 class RequirementLevel(BaseModel):
     """Requirement level with name and description."""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4())[:8])
     name: str
     description: str = ""
 
@@ -71,9 +73,10 @@ class ProjectSettings(BaseModel):
 class ProjectConfig(BaseModel):
     name: str
     levels: List[Union[str, RequirementLevel]] = Field(default_factory=lambda: [
-        RequirementLevel(name="User", description="User-facing requirements"),
-        RequirementLevel(name="System", description="System-level requirements")
+        RequirementLevel(id="lvl_user", name="User", description="User-facing requirements"),
+        RequirementLevel(id="lvl_system", name="System", description="System-level requirements")
     ])
+    categories: Dict[str, List[str]] = Field(default_factory=dict)  # Mapping of artifact type/level key to list of categories
     risk_matrix: Dict[str, Any] = {}
     settings: ProjectSettings = Field(default_factory=ProjectSettings)
     

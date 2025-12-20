@@ -1,0 +1,21 @@
+{
+    "include": [
+        "api",
+        "tests",
+        "*.py"
+    ],
+    "exclude": [
+        "**/__pycache__",
+        ".venv"
+    ],
+    "venvPath": ".",
+    "venv": ".venv",
+    "reportMissingImports": true,
+    "reportMissingTypeStubs": false,
+    "pythonVersion": "3.11",
+    "executionEnvironments": [
+        {
+            "root": "."
+        }
+    ]
+}

@@ -35,7 +35,7 @@
 | **Strands Agents** | ≥1.18.0 | AI assistant integration |
 | **uv** | - | Python package manager |
 | **Ruff** | - | Linter and formatter |
-| **MyPy** | - | Static type checking |
+| **Pyright** | - | Static type checking |
 
 ### Planned Backend Additions
 
@@ -680,7 +680,7 @@ The AI assistant is accessible via the floating chat interface in the bottom-rig
 
 - **uv**: Fast Python package manager and environment manager
 - **Ruff**: Extremely fast Python linter and formatter
-- **MyPy**: Static type checking for Python
+- **Pyright**: Static type checking for Python
 
 ### Frontend
 

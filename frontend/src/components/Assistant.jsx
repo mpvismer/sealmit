@@ -37,12 +37,20 @@ function Assistant() {
 
     return (
         <div className={`assistant-container ${isOpen ? 'open' : ''}`}>
-            <button className="assistant-toggle" onClick={toggleOpen}>
-                {isOpen ? 'Close AI' : 'AI Assistant'}
-            </button>
+            {!isOpen && (
+                <button className="assistant-toggle" onClick={toggleOpen}>
+                    AI Assistant
+                </button>
+            )}
 
             {isOpen && (
                 <div className="assistant-chat">
+                    <div className="assistant-header">
+                        <h3>AI Assistant</h3>
+                        <button className="close-btn" onClick={toggleOpen} aria-label="Close">
+                            &times;
+                        </button>
+                    </div>
                     <div className="messages">
                         {messages.map((msg, idx) => (
                             <div key={idx} className={`message ${msg.role}`}>

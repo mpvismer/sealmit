@@ -8,6 +8,7 @@
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
+    text-align: left;
 }
 
 .create-project-section {
@@ -23,6 +24,7 @@
     margin-bottom: var(--spacing-lg);
     font-size: 1.5rem;
     color: var(--text-primary);
+    text-align: left;
 }
 
 .create-project-form {

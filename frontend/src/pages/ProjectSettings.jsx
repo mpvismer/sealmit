@@ -9,6 +9,7 @@ function ProjectSettings() {
         prevent_orphans_at_lower_levels: false
     });
     const [levels, setLevels] = useState([]);
+    const [categories, setCategories] = useState({});
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState(null);
@@ -31,15 +32,15 @@ function ProjectSettings() {
             const projectData = await projectRes.json();
 
             setSettings(settingsData);
-            
-            // Normalize levels to object format if they are strings
+
             const normalizedLevels = projectData.config.levels.map(level => {
                 if (typeof level === 'string') {
-                    return { name: level, description: '' };
+                    return { name: level, description: '', id: level };
                 }
                 return level;
             });
             setLevels(normalizedLevels);
+            setCategories(projectData.config.categories || {});
         } catch (err) {
             console.error('Error fetching settings:', err);
             setMessage({ type: 'error', text: 'Failed to load settings' });
@@ -62,12 +63,32 @@ function ProjectSettings() {
     };
 
     const addLevel = () => {
-        setLevels([...levels, { name: 'New Level', description: '' }]);
+        const newId = `lvl_${Date.now()}`;
+        setLevels([...levels, { id: newId, name: 'New Level', description: '' }]);
     };
 
     const removeLevel = (index) => {
         const newLevels = levels.filter((_, i) => i !== index);
         setLevels(newLevels);
+    };
+
+    const handleCategoryAdd = (key, value) => {
+        if (!value.trim()) return;
+        const currentCats = categories[key] || [];
+        if (currentCats.includes(value.trim())) return;
+
+        setCategories({
+            ...categories,
+            [key]: [...currentCats, value.trim()]
+        });
+    };
+
+    const handleCategoryRemove = (key, index) => {
+        const currentCats = categories[key] || [];
+        setCategories({
+            ...categories,
+            [key]: currentCats.filter((_, i) => i !== index)
+        });
     };
 
     const saveSettings = async () => {
@@ -93,6 +114,15 @@ function ProjectSettings() {
 
             if (!levelsRes.ok) throw new Error('Failed to save levels');
 
+            // Save categories
+            const catsRes = await fetch(`/api/projects/${projectName}/categories`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(categories)
+            });
+
+            if (!catsRes.ok) throw new Error('Failed to save categories');
+
             setMessage({ type: 'success', text: 'Settings saved successfully' });
         } catch (err) {
             console.error('Error saving settings:', err);
@@ -108,9 +138,9 @@ function ProjectSettings() {
         <div className="settings-container">
             <div className="settings-header">
                 <h2>Project Settings</h2>
-                <button 
-                    className="save-button" 
-                    onClick={saveSettings} 
+                <button
+                    className="save-button"
+                    onClick={saveSettings}
                     disabled={saving}
                 >
                     {saving ? 'Saving...' : 'Save Changes'}
@@ -132,8 +162,8 @@ function ProjectSettings() {
                     </div>
                     <div className="setting-control">
                         <label className="switch">
-                            <input 
-                                type="checkbox" 
+                            <input
+                                type="checkbox"
                                 checked={settings.enforce_single_parent}
                                 onChange={() => handleSettingChange('enforce_single_parent')}
                             />
@@ -149,8 +179,8 @@ function ProjectSettings() {
                     </div>
                     <div className="setting-control">
                         <label className="switch">
-                            <input 
-                                type="checkbox" 
+                            <input
+                                type="checkbox"
                                 checked={settings.prevent_orphans_at_lower_levels}
                                 onChange={() => handleSettingChange('prevent_orphans_at_lower_levels')}
                             />
@@ -163,13 +193,13 @@ function ProjectSettings() {
             <div className="settings-section">
                 <h3>Requirement Levels</h3>
                 <p className="section-desc">Define the hierarchy levels for requirements in this project. Order matters - top to bottom corresponds to high-level to low-level.</p>
-                
+
                 <div className="levels-list">
                     {levels.map((level, index) => (
-                        <div key={index} className="level-item">
+                        <div key={level.id || index} className="level-item">
                             <div className="level-header">
                                 <span className="level-number">{index + 1}</span>
-                                <button 
+                                <button
                                     className="remove-level-btn"
                                     onClick={() => removeLevel(index)}
                                     title="Remove Level"
@@ -180,8 +210,8 @@ function ProjectSettings() {
                             <div className="level-fields">
                                 <div className="form-group">
                                     <label>Level Name</label>
-                                    <input 
-                                        type="text" 
+                                    <input
+                                        type="text"
                                         value={level.name}
                                         onChange={(e) => handleLevelChange(index, 'name', e.target.value)}
                                         placeholder="e.g. User, System"
@@ -189,8 +219,8 @@ function ProjectSettings() {
                                 </div>
                                 <div className="form-group">
                                     <label>Description</label>
-                                    <input 
-                                        type="text" 
+                                    <input
+                                        type="text"
                                         value={level.description}
                                         onChange={(e) => handleLevelChange(index, 'description', e.target.value)}
                                         placeholder="Purpose of this level..."
@@ -200,10 +230,88 @@ function ProjectSettings() {
                         </div>
                     ))}
                 </div>
-                
+
                 <button className="add-level-btn" onClick={addLevel}>
                     + Add Requirement Level
                 </button>
+            </div>
+
+            <div className="settings-section">
+                <h3>Artifact Categories</h3>
+                <p className="section-desc">Define valid categories for each artifact type to organize your data.</p>
+
+                <div className="categories-grid">
+                    {/* Requirement Levels */}
+                    {levels.map((level, index) => (
+                        <CategoryManager
+                            key={`req-${level.id || index}`}
+                            title={`Requirements: ${level.name}`}
+                            catKey={`requirement_${level.id || index}`}
+                            categories={categories[`requirement_${level.id || index}`] || []}
+                            onAdd={handleCategoryAdd}
+                            onRemove={handleCategoryRemove}
+                        />
+                    ))}
+
+                    {/* Other Artifacts */}
+                    <CategoryManager
+                        title="Risk Hazards"
+                        catKey="risk_hazard"
+                        categories={categories['risk_hazard'] || []}
+                        onAdd={handleCategoryAdd}
+                        onRemove={handleCategoryRemove}
+                    />
+                    <CategoryManager
+                        title="Risk Causes"
+                        catKey="risk_cause"
+                        categories={categories['risk_cause'] || []}
+                        onAdd={handleCategoryAdd}
+                        onRemove={handleCategoryRemove}
+                    />
+                    <CategoryManager
+                        title="Verification Activities"
+                        catKey="verification_activity"
+                        categories={categories['verification_activity'] || []}
+                        onAdd={handleCategoryAdd}
+                        onRemove={handleCategoryRemove}
+                    />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function CategoryManager({ title, catKey, categories, onAdd, onRemove }) {
+    const [newValue, setNewValue] = useState('');
+
+    const handleAdd = () => {
+        if (newValue.trim()) {
+            onAdd(catKey, newValue);
+            setNewValue('');
+        }
+    };
+
+    return (
+        <div className="category-group">
+            <h4>{title}</h4>
+            <div className="category-input-group">
+                <input
+                    type="text"
+                    value={newValue}
+                    onChange={(e) => setNewValue(e.target.value)}
+                    placeholder="New Category..."
+                    onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
+                />
+                <button onClick={handleAdd} className="add-cat-btn">+</button>
+            </div>
+            <div className="tags-list">
+                {categories.map((cat, i) => (
+                    <span key={i} className="cat-tag">
+                        {cat}
+                        <button onClick={() => onRemove(catKey, i)}>×</button>
+                    </span>
+                ))}
+                {categories.length === 0 && <span className="no-cats">No categories defined</span>}
             </div>
         </div>
     );

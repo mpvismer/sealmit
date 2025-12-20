@@ -2,7 +2,7 @@ import os
 import re
 import logging
 from fastapi import APIRouter, HTTPException
-from typing import List
+from typing import List, Dict
 from models import ProjectConfig, ProjectState, ProjectSettings, RequirementLevel
 from storage import GitStorage
 
@@ -59,12 +59,12 @@ def create_project(config: ProjectConfig):
         
         logger.info(f"Creating new project: {config.name}")
         os.makedirs(project_path)
-        storage = GitStorage(project_path)
-        
         # Create initial state
         state = ProjectState(config=config, artifacts={}, traces=[])
-        storage.save_draft(state)
-        storage.commit("Initial project creation")
+        
+        with GitStorage(project_path) as storage:
+            storage.save_draft(state)
+            storage.commit("Initial project creation")
         
         logger.info(f"Successfully created project: {config.name}")
         return config
@@ -84,8 +84,9 @@ def get_project(name: str):
             raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
         
         logger.info(f"Loading project: {name}")
-        storage = GitStorage(project_path)
-        state = storage.load_project()
+        logger.info(f"Loading project: {name}")
+        with GitStorage(project_path) as storage:
+            state = storage.load_project()
         logger.info(f"Successfully loaded project {name} with {len(state.artifacts)} artifacts and {len(state.traces)} traces")
         return state
     except HTTPException:
@@ -104,8 +105,9 @@ def get_project_settings(name: str):
             raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
         
         logger.info(f"Loading settings for project: {name}")
-        storage = GitStorage(project_path)
-        state = storage.load_project()
+        logger.info(f"Loading settings for project: {name}")
+        with GitStorage(project_path) as storage:
+            state = storage.load_project()
         return state.config.settings
     except HTTPException:
         raise
@@ -123,15 +125,16 @@ def update_project_settings(name: str, settings: ProjectSettings):
             raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
         
         logger.info(f"Updating settings for project: {name}")
-        storage = GitStorage(project_path)
-        state = storage.load_project()
-        
-        # Update settings
-        state.config.settings = settings
-        
-        # Save and commit
-        storage.save_draft(state)
-        storage.commit(f"Updated project settings")
+        logger.info(f"Updating settings for project: {name}")
+        with GitStorage(project_path) as storage:
+            state = storage.load_project()
+            
+            # Update settings
+            state.config.settings = settings
+            
+            # Save and commit
+            storage.save_draft(state)
+            storage.commit(f"Updated project settings")
         
         logger.info(f"Successfully updated settings for project: {name}")
         return settings
@@ -160,15 +163,16 @@ def update_requirement_levels(name: str, levels: List[RequirementLevel]):
             raise HTTPException(status_code=400, detail="Duplicate level names are not allowed")
         
         logger.info(f"Updating requirement levels for project: {name}")
-        storage = GitStorage(project_path)
-        state = storage.load_project()
-        
-        # Update levels
-        state.config.levels = levels
-        
-        # Save and commit
-        storage.save_draft(state)
-        storage.commit(f"Updated requirement levels")
+        logger.info(f"Updating requirement levels for project: {name}")
+        with GitStorage(project_path) as storage:
+            state = storage.load_project()
+            
+            # Update levels
+            state.config.levels = levels
+            
+            # Save and commit
+            storage.save_draft(state)
+            storage.commit(f"Updated requirement levels")
         
         logger.info(f"Successfully updated {len(levels)} requirement levels for project: {name}")
         return levels
@@ -178,3 +182,31 @@ def update_requirement_levels(name: str, levels: List[RequirementLevel]):
         logger.error(f"Error updating levels for project {name}: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to update requirement levels")
 
+@router.put("/{name}/categories", response_model=Dict[str, List[str]])
+def update_project_categories(name: str, categories: Dict[str, List[str]]):
+    """Update project categories."""
+    try:
+        project_path = os.path.join(PROJECTS_ROOT, name)
+        if not os.path.exists(project_path):
+            logger.warning(f"Project not found: {name}")
+            raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
+        
+        logger.info(f"Updating categories for project: {name}")
+        logger.info(f"Updating categories for project: {name}")
+        with GitStorage(project_path) as storage:
+            state = storage.load_project()
+            
+            # Update categories
+            state.config.categories = categories
+            
+            # Save and commit
+            storage.save_draft(state)
+            storage.commit(f"Updated project categories")
+        
+        logger.info(f"Successfully updated categories for project: {name}")
+        return categories
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating categories for project {name}: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to update project categories")

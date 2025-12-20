@@ -3,24 +3,27 @@ import { useParams } from 'react-router-dom';
 import './RequirementsView.css';
 
 function RequirementsView() {
-    const { projectName } = useParams();
+    const { projectName, levelName } = useParams();
     const [artifacts, setArtifacts] = useState({});
     const [settings, setSettings] = useState({
         enforce_single_parent: false,
         prevent_orphans_at_lower_levels: false
     });
-    const [levels, setLevels] = useState(['User', 'System']);
+    const [levels, setLevels] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [showAddForm, setShowAddForm] = useState(false);
+    const [editingId, setEditingId] = useState(null);
     const [error, setError] = useState(null);
+    const [showAddForm, setShowAddForm] = useState(false);
+    const [config, setConfig] = useState(null);
+    const [selectedRequirement, setSelectedRequirement] = useState(null);
 
-    // Form State
     const [newReq, setNewReq] = useState({
         title: '',
         description: '',
-        justification: '',
         level: '',
-        parent_ids: []
+        parent_ids: [],
+        justification: '',
+        category: ''
     });
 
     const fetchData = async () => {
@@ -35,16 +38,17 @@ function RequirementsView() {
 
             const projectData = await projectRes.json();
             setArtifacts(projectData.artifacts);
+            setConfig(projectData.config);
 
             // Extract levels
-            const configLevels = projectData.config.levels.map(l =>
-                typeof l === 'string' ? l : l.name
+            const normalizedLevels = projectData.config.levels.map(l =>
+                typeof l === 'string' ? { name: l, description: '', id: l } : l
             );
-            setLevels(configLevels);
+            setLevels(normalizedLevels);
 
             // Set default level if not set
-            if (!newReq.level && configLevels.length > 0) {
-                setNewReq(prev => ({ ...prev, level: configLevels[0] }));
+            if (!newReq.level && normalizedLevels.length > 0) {
+                setNewReq(prev => ({ ...prev, level: normalizedLevels[0].name }));
             }
 
             if (settingsRes.ok) {
@@ -61,9 +65,9 @@ function RequirementsView() {
 
     useEffect(() => {
         fetchData();
-    }, [projectName]);
+    }, [projectName, levelName]);
 
-    const handleCreate = async (e) => {
+    const handleSave = async (e) => {
         e.preventDefault();
         setError(null);
 
@@ -73,34 +77,69 @@ function RequirementsView() {
             description: newReq.description,
             justification: newReq.justification,
             level: newReq.level,
-            parent_ids: newReq.parent_ids
+            parent_ids: newReq.parent_ids,
+            category: newReq.category
         };
 
         try {
-            const res = await fetch(`/api/artifacts/${projectName}/artifacts`, {
-                method: 'POST',
+            const url = editingId
+                ? `/api/artifacts/${projectName}/artifacts/${editingId}`
+                : `/api/artifacts/${projectName}/artifacts`;
+
+            const method = editingId ? 'PUT' : 'POST';
+
+            const res = await fetch(url, {
+                method: method,
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(editingId ? { ...payload, id: editingId } : payload)
             });
 
             if (res.ok) {
                 setShowAddForm(false);
+                setEditingId(null);
                 setNewReq({
                     title: '',
                     description: '',
                     justification: '',
-                    level: levels[0] || '',
-                    parent_ids: []
+                    level: levels[0]?.name || '',
+                    parent_ids: [],
+                    category: ''
                 });
                 fetchData(); // Refresh list
             } else {
                 const data = await res.json();
-                setError(data.detail || 'Failed to create requirement');
+                setError(data.detail || 'Failed to save requirement');
             }
         } catch (err) {
-            console.error('Error creating requirement:', err);
-            setError('Failed to create requirement');
+            console.error('Error saving requirement:', err);
+            setError('Failed to save requirement');
         }
+    };
+
+    const handleEdit = (req) => {
+        setNewReq({
+            title: req.title,
+            description: req.description || '',
+            justification: req.justification || '',
+            level: req.level,
+            parent_ids: req.parent_ids || (req.parent_id ? [req.parent_id] : []),
+            category: req.category || ''
+        });
+        setEditingId(req.id);
+        setShowAddForm(true);
+    };
+
+    const handleCancel = () => {
+        setShowAddForm(false);
+        setEditingId(null);
+        setNewReq({
+            title: '',
+            description: '',
+            justification: '',
+            level: levels[0]?.name || '',
+            parent_ids: [],
+            category: ''
+        });
     };
 
     const handleParentChange = (e) => {
@@ -114,44 +153,110 @@ function RequirementsView() {
         }
     };
 
+    const handleDelete = async (id) => {
+        if (!window.confirm('Are you sure you want to delete this requirement? This action cannot be undone.')) {
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/artifacts/${projectName}/artifacts/${id}`, {
+                method: 'DELETE'
+            });
+
+            if (res.ok) {
+                fetchData(); // Refresh list
+            } else {
+                const data = await res.json();
+                setError(data.detail || 'Failed to delete requirement');
+            }
+        } catch (err) {
+            console.error('Error deleting requirement:', err);
+            setError('Failed to delete requirement');
+        }
+    };
+
     const requirements = Object.values(artifacts).filter(a => a.type === 'requirement');
+    const requirementsByLevel = levelName
+        ? requirements.filter(r => r.level === decodeURIComponent(levelName))
+        : requirements;
+
+    // Build tree structure for selected level
+    const buildTree = (reqs) => {
+        const rootReqs = reqs.filter(r => !r.parent_ids || r.parent_ids.length === 0);
+
+        const buildChildren = (parentId) => {
+            return reqs.filter(r => r.parent_ids && r.parent_ids.includes(parentId));
+        };
+
+        return { roots: rootReqs, getChildren: buildChildren };
+    };
+
+    const { roots, getChildren } = buildTree(requirementsByLevel);
 
     if (loading) return <div>Loading requirements...</div>;
+
+    const currentLevel = levels.find(l => l.name === decodeURIComponent(levelName || ''));
 
     return (
         <div className="requirements-view">
             <div className="view-header">
-                <h2>Requirements</h2>
-                <button className="add-btn" onClick={() => setShowAddForm(!showAddForm)}>
-                    {showAddForm ? 'Cancel' : 'Add Requirement'}
+                <div className="header-left">
+                    <h2>Requirements: {levelName ? decodeURIComponent(levelName) : 'All'}</h2>
+                    <p className="view-description">
+                        {currentLevel?.description || 'Define and manage project requirements'}
+                    </p>
+                </div>
+                <button className="add-btn" onClick={() => setShowAddForm(true)}>
+                    + Add Requirement
                 </button>
             </div>
 
-            {error && <div className="error-message">{error}</div>}
+            <div className="main-content">
+                {error && <div className="error-message">{error}</div>}
 
-            {showAddForm && (
-                <form onSubmit={handleCreate} className="add-form">
-                    <div className="form-group">
-                        <label>Title</label>
-                        <input
-                            type="text"
-                            value={newReq.title}
-                            onChange={e => setNewReq({ ...newReq, title: e.target.value })}
-                            required
-                        />
-                    </div>
-
-                    <div className="form-row">
+                {showAddForm && (
+                    <form onSubmit={handleSave} className="add-form">
+                        <h3>{editingId ? 'Edit Requirement' : 'New Requirement'}</h3>
                         <div className="form-group">
-                            <label>Level</label>
-                            <select
-                                value={newReq.level}
-                                onChange={e => setNewReq({ ...newReq, level: e.target.value })}
-                            >
-                                {levels.map(level => (
-                                    <option key={level} value={level}>{level}</option>
-                                ))}
-                            </select>
+                            <label>Title</label>
+                            <input
+                                type="text"
+                                value={newReq.title}
+                                onChange={e => setNewReq({ ...newReq, title: e.target.value })}
+                                required
+                            />
+                        </div>
+
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Level</label>
+                                <select
+                                    value={newReq.level}
+                                    onChange={e => setNewReq({ ...newReq, level: e.target.value })}
+                                >
+                                    {levels.map(level => (
+                                        <option key={level.name} value={level.name}>{level.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div className="form-group">
+                                <label>Category</label>
+                                <select
+                                    value={newReq.category}
+                                    onChange={e => setNewReq({ ...newReq, category: e.target.value })}
+                                >
+                                    <option value="">Select Category...</option>
+                                    {(() => {
+                                        const currentLevel = levels.find(l => l.name === newReq.level);
+                                        const levelId = currentLevel?.id || newReq.level;
+                                        const cats = config?.categories?.[`requirement_${levelId}`] || [];
+                                        return cats.map(cat => (
+                                            <option key={cat} value={cat}>{cat}</option>
+                                        ));
+                                    })()}
+                                </select>
+                            </div>
                         </div>
 
                         <div className="form-group">
@@ -168,79 +273,159 @@ function RequirementsView() {
                             >
                                 {!settings.enforce_single_parent && <option value="">None (Hold Ctrl/Cmd to select multiple)</option>}
                                 {settings.enforce_single_parent && <option value="">None</option>}
-                                {requirements.map(r => (
-                                    <option key={r.id} value={r.id}>{r.title}</option>
+                                {requirements.filter(r => r.id !== editingId).map(r => (
+                                    <option key={r.id} value={r.id}>{r.level}: {r.title}</option>
                                 ))}
                             </select>
                         </div>
-                    </div>
 
-                    <div className="form-group">
-                        <label>Description</label>
-                        <textarea
-                            value={newReq.description}
-                            onChange={e => setNewReq({ ...newReq, description: e.target.value })}
-                            rows={3}
-                        />
-                    </div>
+                        <div className="form-group">
+                            <label>Description</label>
+                            <textarea
+                                value={newReq.description}
+                                onChange={e => setNewReq({ ...newReq, description: e.target.value })}
+                                rows={3}
+                            />
+                        </div>
 
-                    <div className="form-group">
-                        <label>Justification</label>
-                        <textarea
-                            value={newReq.justification}
-                            onChange={e => setNewReq({ ...newReq, justification: e.target.value })}
-                            placeholder="Rationale for this requirement..."
-                            rows={2}
-                        />
-                    </div>
+                        <div className="form-group">
+                            <label>Justification</label>
+                            <textarea
+                                value={newReq.justification}
+                                onChange={e => setNewReq({ ...newReq, justification: e.target.value })}
+                                placeholder="Rationale for this requirement..."
+                                rows={2}
+                            />
+                        </div>
 
-                    <button type="submit" className="submit-btn">Save Requirement</button>
-                </form>
-            )}
+                        <div className="form-actions">
+                            <button type="submit" className="submit-btn">
+                                {editingId ? 'Update Requirement' : 'Save Requirement'}
+                            </button>
+                            <button type="button" className="cancel-btn" onClick={handleCancel}>
+                                Cancel
+                            </button>
+                        </div>
+                    </form>
+                )}
 
-            <table className="artifacts-table">
-                <thead>
-                    <tr>
-                        <th>ID</th>
-                        <th>Title</th>
-                        <th>Level</th>
-                        <th>Parents</th>
-                        <th>Description</th>
-                        <th>Justification</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {requirements.map(req => (
-                        <tr key={req.id}>
-                            <td className="id-col" title={req.id}>{req.id.substring(0, 8)}...</td>
-                            <td>{req.title}</td>
-                            <td><span className={`badge level-${req.level.toLowerCase()}`}>{req.level}</span></td>
-                            <td>
-                                {req.parent_ids && req.parent_ids.length > 0 ? (
-                                    <div className="parents-list">
-                                        {req.parent_ids.map(pid => (
-                                            <span key={pid} className="parent-tag" title={artifacts[pid]?.title || pid}>
+                <div className="tree-view">
+                    {roots.length === 0 ? (
+                        <div className="empty-state">No requirements at this level yet.</div>
+                    ) : (
+                        roots.map(req => (
+                            <RequirementTreeNode
+                                key={req.id}
+                                requirement={req}
+                                getChildren={getChildren}
+                                artifacts={artifacts}
+                                onSelect={setSelectedRequirement}
+                                onEdit={handleEdit}
+                                onDelete={handleDelete}
+                                selected={selectedRequirement?.id === req.id}
+                            />
+                        ))
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function RequirementTreeNode({ requirement, getChildren, artifacts, onSelect, onEdit, onDelete, selected, depth = 0 }) {
+    const [expanded, setExpanded] = useState(true);
+    const children = getChildren(requirement.id);
+    const hasChildren = children.length > 0;
+
+    return (
+        <div className="tree-node" style={{ marginLeft: `${depth * 20}px` }}>
+            <div className={`node-content ${selected ? 'selected' : ''}`}>
+                <div className="node-header" onClick={() => onSelect(requirement)}>
+                    {hasChildren && (
+                        <button
+                            className="expand-btn"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setExpanded(!expanded);
+                            }}
+                        >
+                            {expanded ? '▼' : '▶'}
+                        </button>
+                    )}
+                    {!hasChildren && <span className="expand-placeholder"></span>}
+
+                    <div className="node-info">
+                        <div className="node-title-row">
+                            <span className="node-id">{requirement.id.substring(0, 8)}</span>
+                            {requirement.category && (
+                                <span className="node-category">{requirement.category}</span>
+                            )}
+                            <span className="node-title">{requirement.title}</span>
+                        </div>
+                        {selected && (
+                            <div className="node-details">
+                                <p className="node-description">{requirement.description}</p>
+                                {requirement.justification && (
+                                    <p className="node-justification">
+                                        <strong>Justification:</strong> {requirement.justification}
+                                    </p>
+                                )}
+                                {requirement.parent_ids && requirement.parent_ids.length > 0 && (
+                                    <div className="node-parents">
+                                        <strong>Parents:</strong>
+                                        {requirement.parent_ids.map(pid => (
+                                            <span key={pid} className="parent-tag">
                                                 {artifacts[pid]?.title || pid.substring(0, 8)}
                                             </span>
                                         ))}
                                     </div>
-                                ) : req.parent_id ? (
-                                    <span className="parent-tag" title={artifacts[req.parent_id]?.title || req.parent_id}>
-                                        {artifacts[req.parent_id]?.title || req.parent_id.substring(0, 8)}
-                                    </span>
-                                ) : '-'}
-                            </td>
-                            <td>{req.description}</td>
-                            <td className="justification-col">{req.justification || '-'}</td>
-                        </tr>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="node-actions">
+                        <button
+                            className="edit-btn-inline"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onEdit(requirement);
+                            }}
+                            title="Edit"
+                        >
+                            ✎
+                        </button>
+                        <button
+                            className="delete-btn-inline"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onDelete(requirement.id);
+                            }}
+                            title="Delete"
+                        >
+                            🗑️
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {expanded && hasChildren && (
+                <div className="node-children">
+                    {children.map(child => (
+                        <RequirementTreeNode
+                            key={child.id}
+                            requirement={child}
+                            getChildren={getChildren}
+                            artifacts={artifacts}
+                            onSelect={onSelect}
+                            onEdit={onEdit}
+                            onDelete={onDelete}
+                            selected={selected}
+                            depth={depth + 1}
+                        />
                     ))}
-                    {requirements.length === 0 && (
-                        <tr>
-                            <td colSpan="6" className="empty-state">No requirements defined yet.</td>
-                        </tr>
-                    )}
-                </tbody>
-            </table>
+                </div>
+            )}
         </div>
     );
 }

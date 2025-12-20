@@ -2,6 +2,154 @@
     padding: 20px;
 }
 
+.view-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 20px;
+}
+
+.header-left {
+    flex: 1;
+}
+
+.header-left h2 {
+    margin: 0 0 4px 0;
+    text-align: left;
+}
+
+.view-description {
+    margin: 0;
+    color: #666;
+    font-size: 0.9rem;
+    text-align: left;
+}
+
+.add-btn {
+    background-color: #28a745;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.add-btn:hover {
+    background-color: #218838;
+}
+
+.form-row {
+    display: flex;
+    gap: 20px;
+}
+
+.form-row .form-group {
+    flex: 1;
+}
+
+.checkbox-group label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.activities-list {
+    display: grid;
+    gap: 20px;
+}
+
+.activity-card {
+    background: white;
+    border-radius: 8px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    border-left: 5px solid #ccc;
+}
+
+.activity-card.passed {
+    border-left-color: #28a745;
+}
+
+.activity-card.failed {
+    border-left-color: #dc3545;
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.method-badge {
+    background: #e9ecef;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: #495057;
+}
+
+.status-badge {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.status-badge.pass {
+    background: #d4edda;
+    color: #155724;
+}
+
+.status-badge.fail {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+.verification-view {
+    padding: 20px;
+}
+
+.view-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 20px;
+}
+
+.header-left {
+    flex: 1;
+}
+
+.header-left h2 {
+    margin: 0 0 4px 0;
+    text-align: left;
+}
+
+.view-description {
+    margin: 0;
+    color: #666;
+    font-size: 0.9rem;
+    text-align: left;
+}
+
+.add-btn {
+    background-color: #28a745;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.add-btn:hover {
+    background-color: #218838;
+}
+
 .form-row {
     display: flex;
     gap: 20px;
@@ -80,4 +228,28 @@
 
 .activity-details p {
     margin: 5px 0;
+}
+
+.header-badges {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.icon-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1.1rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: background 0.2s;
+}
+
+.icon-btn:hover {
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.edit-icon {
+    color: #0056b3;
 }

@@ -80,20 +80,20 @@ def create_artifact(project_name: str, artifact: Union[Requirement, RiskHazard, 
     """Create a new artifact in the project."""
     try:
         logger.info(f"Creating artifact in project {project_name}: {artifact.type}")
-        storage = get_storage(project_name)
-        state = storage.load_project()
-        
-        # Validate artifact doesn't already exist
-        if artifact.id in state.artifacts:
-            logger.warning(f"Artifact {artifact.id} already exists in project {project_name}")
-            raise HTTPException(status_code=400, detail="Artifact with this ID already exists")
-        
-        # Validate requirements based on project settings
-        if isinstance(artifact, Requirement):
-            validate_requirement(artifact, state)
-        
-        state.artifacts[artifact.id] = artifact
-        storage.save_draft(state)
+        with get_storage(project_name) as storage:
+            state = storage.load_project()
+            
+            # Validate artifact doesn't already exist
+            if artifact.id in state.artifacts:
+                logger.warning(f"Artifact {artifact.id} already exists in project {project_name}")
+                raise HTTPException(status_code=400, detail="Artifact with this ID already exists")
+            
+            # Validate requirements based on project settings
+            if isinstance(artifact, Requirement):
+                validate_requirement(artifact, state)
+            
+            state.artifacts[artifact.id] = artifact
+            storage.save_draft(state)
         
         logger.info(f"Successfully created artifact {artifact.id} in project {project_name}")
         return artifact
@@ -108,24 +108,24 @@ def update_artifact(project_name: str, artifact_id: str, artifact: Union[Require
     """Update an existing artifact."""
     try:
         logger.info(f"Updating artifact {artifact_id} in project {project_name}")
-        storage = get_storage(project_name)
-        state = storage.load_project()
-        
-        if artifact_id not in state.artifacts:
-            logger.warning(f"Artifact {artifact_id} not found in project {project_name}")
-            raise HTTPException(status_code=404, detail=f"Artifact '{artifact_id}' not found")
-        
-        # Ensure ID matches
-        if artifact.id != artifact_id:
-            logger.warning(f"Artifact ID mismatch: URL={artifact_id}, Body={artifact.id}")
-            raise HTTPException(status_code=400, detail="Artifact ID in URL must match ID in request body")
-        
-        # Validate requirements based on project settings
-        if isinstance(artifact, Requirement):
-            validate_requirement(artifact, state)
+        with get_storage(project_name) as storage:
+            state = storage.load_project()
             
-        state.artifacts[artifact_id] = artifact
-        storage.save_draft(state)
+            if artifact_id not in state.artifacts:
+                logger.warning(f"Artifact {artifact_id} not found in project {project_name}")
+                raise HTTPException(status_code=404, detail=f"Artifact '{artifact_id}' not found")
+            
+            # Ensure ID matches
+            if artifact.id != artifact_id:
+                logger.warning(f"Artifact ID mismatch: URL={artifact_id}, Body={artifact.id}")
+                raise HTTPException(status_code=400, detail="Artifact ID in URL must match ID in request body")
+            
+            # Validate requirements based on project settings
+            if isinstance(artifact, Requirement):
+                validate_requirement(artifact, state)
+                
+            state.artifacts[artifact_id] = artifact
+            storage.save_draft(state)
         
         logger.info(f"Successfully updated artifact {artifact_id} in project {project_name}")
         return artifact
@@ -140,20 +140,20 @@ def delete_artifact(project_name: str, artifact_id: str):
     """Delete an artifact and all its associated traces."""
     try:
         logger.info(f"Deleting artifact {artifact_id} from project {project_name}")
-        storage = get_storage(project_name)
-        state = storage.load_project()
-        
-        if artifact_id not in state.artifacts:
-            logger.warning(f"Artifact {artifact_id} not found in project {project_name}")
-            raise HTTPException(status_code=404, detail=f"Artifact '{artifact_id}' not found")
-        
-        # Count traces that will be removed
-        traces_to_remove = [t for t in state.traces if t.source_id == artifact_id or t.target_id == artifact_id]
-        
-        del state.artifacts[artifact_id]
-        state.traces = [t for t in state.traces if t.source_id != artifact_id and t.target_id != artifact_id]
-        
-        storage.save_draft(state)
+        with get_storage(project_name) as storage:
+            state = storage.load_project()
+            
+            if artifact_id not in state.artifacts:
+                logger.warning(f"Artifact {artifact_id} not found in project {project_name}")
+                raise HTTPException(status_code=404, detail=f"Artifact '{artifact_id}' not found")
+            
+            # Count traces that will be removed
+            traces_to_remove = [t for t in state.traces if t.source_id == artifact_id or t.target_id == artifact_id]
+            
+            del state.artifacts[artifact_id]
+            state.traces = [t for t in state.traces if t.source_id != artifact_id and t.target_id != artifact_id]
+            
+            storage.save_draft(state)
         logger.info(f"Successfully deleted artifact {artifact_id} and {len(traces_to_remove)} associated traces")
         return {"status": "success", "traces_removed": len(traces_to_remove)}
     except HTTPException:
@@ -167,27 +167,27 @@ def create_trace(project_name: str, trace: Trace):
     """Create a traceability link between two artifacts."""
     try:
         logger.info(f"Creating trace in project {project_name}: {trace.source_id} -> {trace.target_id} ({trace.type})")
-        storage = get_storage(project_name)
-        state = storage.load_project()
-        
-        # Validate IDs
-        if trace.source_id not in state.artifacts:
-            logger.warning(f"Source artifact {trace.source_id} not found in project {project_name}")
-            raise HTTPException(status_code=400, detail=f"Source artifact '{trace.source_id}' not found")
-        if trace.target_id not in state.artifacts:
-            logger.warning(f"Target artifact {trace.target_id} not found in project {project_name}")
-            raise HTTPException(status_code=400, detail=f"Target artifact '{trace.target_id}' not found")
-        
-        # Check for duplicate traces
-        for existing_trace in state.traces:
-            if (existing_trace.source_id == trace.source_id and 
-                existing_trace.target_id == trace.target_id and 
-                existing_trace.type == trace.type):
-                logger.warning(f"Duplicate trace detected in project {project_name}")
-                raise HTTPException(status_code=400, detail="This trace already exists")
-        
-        state.traces.append(trace)
-        storage.save_draft(state)
+        with get_storage(project_name) as storage:
+            state = storage.load_project()
+            
+            # Validate IDs
+            if trace.source_id not in state.artifacts:
+                logger.warning(f"Source artifact {trace.source_id} not found in project {project_name}")
+                raise HTTPException(status_code=400, detail=f"Source artifact '{trace.source_id}' not found")
+            if trace.target_id not in state.artifacts:
+                logger.warning(f"Target artifact {trace.target_id} not found in project {project_name}")
+                raise HTTPException(status_code=400, detail=f"Target artifact '{trace.target_id}' not found")
+            
+            # Check for duplicate traces
+            for existing_trace in state.traces:
+                if (existing_trace.source_id == trace.source_id and 
+                    existing_trace.target_id == trace.target_id and 
+                    existing_trace.type == trace.type):
+                    logger.warning(f"Duplicate trace detected in project {project_name}")
+                    raise HTTPException(status_code=400, detail="This trace already exists")
+            
+            state.traces.append(trace)
+            storage.save_draft(state)
         logger.info(f"Successfully created trace in project {project_name}")
         return trace
     except HTTPException:
@@ -204,8 +204,8 @@ def commit_changes(project_name: str, message: str = Body(..., embed=True)):
             raise HTTPException(status_code=400, detail="Commit message cannot be empty")
         
         logger.info(f"Committing changes to project {project_name}: {message}")
-        storage = get_storage(project_name)
-        storage.commit(message)
+        with get_storage(project_name) as storage:
+            storage.commit(message)
         logger.info(f"Successfully committed changes to project {project_name}")
         return {"status": "committed", "message": message}
     except HTTPException:

@@ -732,9 +732,9 @@ def get_storage(project_name: str) -> GitStorage:
 
 ### 8.3 Type Checking
 
-**Tool**: MyPy (static type checker)
+**Tool**: Pyright (static type checker)
 
-**Run**: `mypy .`
+**Run**: `pyright .`
 
 **Goal**: Zero type errors in production code.
 

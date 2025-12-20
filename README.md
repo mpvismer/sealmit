@@ -197,17 +197,6 @@ curl -X POST http://localhost:8000/api/artifacts/{project}/commit \
 
 ### Code Quality
 
-```bash
-# Backend
-cd backend
-ruff check .        # Lint
-ruff format .       # Format
-mypy .              # Type check
-
-# Frontend
-cd frontend
-npm run lint        # ESLint
-```
 
 ### Testing
 

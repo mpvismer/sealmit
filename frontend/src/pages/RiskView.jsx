@@ -5,13 +5,16 @@ import './RiskView.css';
 function RiskView() {
     const { projectName } = useParams();
     const [artifacts, setArtifacts] = useState({});
+    const [config, setConfig] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [editingHazardId, setEditingHazardId] = useState(null);
+    const [editingCauseId, setEditingCauseId] = useState(null);
     const [showHazardForm, setShowHazardForm] = useState(false);
     const [showCauseForm, setShowCauseForm] = useState(false);
 
     // Form States
-    const [newHazard, setNewHazard] = useState({ title: '', description: '', severity: 'Medium' });
-    const [newCause, setNewCause] = useState({ title: '', description: '', probability: 'Medium' });
+    const [newHazard, setNewHazard] = useState({ title: '', description: '', severity: 'Medium', category: '' });
+    const [newCause, setNewCause] = useState({ title: '', description: '', probability: 'Medium', category: '' });
 
     const fetchArtifacts = () => {
         setLoading(true);
@@ -19,6 +22,7 @@ function RiskView() {
             .then(res => res.json())
             .then(data => {
                 setArtifacts(data.artifacts);
+                setConfig(data.config);
                 setLoading(false);
             })
             .catch(err => {
@@ -31,38 +35,81 @@ function RiskView() {
         fetchArtifacts();
     }, [projectName]);
 
-    const createArtifact = async (type, data) => {
+    const saveArtifact = async (type, data, id = null) => {
         const payload = { type, ...data };
         try {
-            const res = await fetch(`/api/artifacts/${projectName}/artifacts`, {
-                method: 'POST',
+            const url = id
+                ? `/api/artifacts/${projectName}/artifacts/${id}`
+                : `/api/artifacts/${projectName}/artifacts`;
+
+            const method = id ? 'PUT' : 'POST';
+
+            const res = await fetch(url, {
+                method: method,
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(id ? { ...payload, id } : payload)
             });
+
             if (res.ok) {
                 fetchArtifacts();
                 return true;
             }
         } catch (err) {
-            console.error('Error creating artifact:', err);
+            console.error('Error saving artifact:', err);
         }
         return false;
     };
 
-    const handleCreateHazard = async (e) => {
+    const handleSaveHazard = async (e) => {
         e.preventDefault();
-        if (await createArtifact('risk_hazard', newHazard)) {
+        if (await saveArtifact('risk_hazard', newHazard, editingHazardId)) {
             setShowHazardForm(false);
-            setNewHazard({ title: '', description: '', severity: 'Medium' });
+            setEditingHazardId(null);
+            setNewHazard({ title: '', description: '', severity: 'Medium', category: '' });
         }
     };
 
-    const handleCreateCause = async (e) => {
+    const handleSaveCause = async (e) => {
         e.preventDefault();
-        if (await createArtifact('risk_cause', newCause)) {
+        if (await saveArtifact('risk_cause', newCause, editingCauseId)) {
             setShowCauseForm(false);
-            setNewCause({ title: '', description: '', probability: 'Medium' });
+            setEditingCauseId(null);
+            setNewCause({ title: '', description: '', probability: 'Medium', category: '' });
         }
+    };
+
+    const handleEditHazard = (h) => {
+        setNewHazard({
+            title: h.title,
+            description: h.description || '',
+            severity: h.severity,
+            category: h.category || ''
+        });
+        setEditingHazardId(h.id);
+        setShowHazardForm(true);
+    };
+
+    const handleEditCause = (c) => {
+        setNewCause({
+            title: c.title,
+            description: c.description || '',
+            probability: c.probability,
+            category: c.category || ''
+        });
+        setEditingCauseId(c.id);
+        setShowCauseForm(true);
+    };
+
+    const handleCancelHazard = () => {
+        setShowHazardForm(false);
+        setEditingHazardId(null);
+        setNewHazard({ title: '', description: '', severity: 'Medium', category: '' });
+    };
+
+    const handleCancelCause = () => {
+        setShowCauseForm(false);
+        setEditingCauseId(null);
+        setNewCause({ title: '', description: '', probability: 'Medium', category: '' });
     };
 
     const hazards = Object.values(artifacts).filter(a => a.type === 'risk_hazard');
@@ -74,34 +121,63 @@ function RiskView() {
         <div className="risk-view">
             <div className="risk-section">
                 <div className="section-header">
-                    <h2>Hazards</h2>
-                    <button className="add-btn" onClick={() => setShowHazardForm(!showHazardForm)}>
+                    <div className="header-left">
+                        <h2>Hazards</h2>
+                        <p className="section-description">Identify potential hazards and their severity</p>
+                    </div>
+                    <button className="add-btn" onClick={() => {
+                        if (showHazardForm) handleCancelHazard();
+                        else setShowHazardForm(true);
+                    }}>
                         {showHazardForm ? 'Cancel' : 'Add Hazard'}
                     </button>
                 </div>
 
                 {showHazardForm && (
-                    <form onSubmit={handleCreateHazard} className="add-form">
-                        <input
-                            placeholder="Hazard Title"
-                            value={newHazard.title}
-                            onChange={e => setNewHazard({ ...newHazard, title: e.target.value })}
-                            required
-                        />
-                        <select
-                            value={newHazard.severity}
-                            onChange={e => setNewHazard({ ...newHazard, severity: e.target.value })}
-                        >
-                            <option value="High">High</option>
-                            <option value="Medium">Medium</option>
-                            <option value="Low">Low</option>
-                        </select>
-                        <textarea
-                            placeholder="Description"
-                            value={newHazard.description}
-                            onChange={e => setNewHazard({ ...newHazard, description: e.target.value })}
-                        />
-                        <button type="submit" className="submit-btn">Save Hazard</button>
+                    <form onSubmit={handleSaveHazard} className="add-form">
+                        <h3>{editingHazardId ? 'Edit Hazard' : 'New Hazard'}</h3>
+                        <div className="form-group">
+                            <label>Title</label>
+                            <input
+                                value={newHazard.title}
+                                onChange={e => setNewHazard({ ...newHazard, title: e.target.value })}
+                                required
+                            />
+                        </div>
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Severity</label>
+                                <select
+                                    value={newHazard.severity}
+                                    onChange={e => setNewHazard({ ...newHazard, severity: e.target.value })}
+                                >
+                                    <option value="High">High</option>
+                                    <option value="Medium">Medium</option>
+                                    <option value="Low">Low</option>
+                                </select>
+                            </div>
+                            <div className="form-group">
+                                <label>Category</label>
+                                <select
+                                    value={newHazard.category}
+                                    onChange={e => setNewHazard({ ...newHazard, category: e.target.value })}
+                                >
+                                    <option value="">Select Category...</option>
+                                    {(config?.categories?.['risk_hazard'] || []).map(cat => (
+                                        <option key={cat} value={cat}>{cat}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                        <div className="form-group">
+                            <label>Description</label>
+                            <textarea
+                                value={newHazard.description}
+                                onChange={e => setNewHazard({ ...newHazard, description: e.target.value })}
+                                rows={3}
+                            />
+                        </div>
+                        <button type="submit" className="submit-btn">{editingHazardId ? 'Update Hazard' : 'Save Hazard'}</button>
                     </form>
                 )}
 
@@ -110,7 +186,11 @@ function RiskView() {
                         <div key={h.id} className="risk-card hazard">
                             <div className="card-header">
                                 <span className="id-badge">{h.id.substring(0, 6)}</span>
-                                <span className={`severity-badge ${h.severity.toLowerCase()}`}>{h.severity}</span>
+                                <div className="card-actions">
+                                    <span className={`severity-badge ${h.severity.toLowerCase()}`}>{h.severity}</span>
+                                    {h.category && <span className="category-badge">{h.category}</span>}
+                                    <button className="icon-btn edit-icon" onClick={() => handleEditHazard(h)} title="Edit">✎</button>
+                                </div>
                             </div>
                             <h3>{h.title}</h3>
                             <p>{h.description}</p>
@@ -121,34 +201,63 @@ function RiskView() {
 
             <div className="risk-section">
                 <div className="section-header">
-                    <h2>Causes</h2>
-                    <button className="add-btn" onClick={() => setShowCauseForm(!showCauseForm)}>
+                    <div className="header-left">
+                        <h2>Causes</h2>
+                        <p className="section-description">Define root causes and their probability</p>
+                    </div>
+                    <button className="add-btn" onClick={() => {
+                        if (showCauseForm) handleCancelCause();
+                        else setShowCauseForm(true);
+                    }}>
                         {showCauseForm ? 'Cancel' : 'Add Cause'}
                     </button>
                 </div>
 
                 {showCauseForm && (
-                    <form onSubmit={handleCreateCause} className="add-form">
-                        <input
-                            placeholder="Cause Title"
-                            value={newCause.title}
-                            onChange={e => setNewCause({ ...newCause, title: e.target.value })}
-                            required
-                        />
-                        <select
-                            value={newCause.probability}
-                            onChange={e => setNewCause({ ...newCause, probability: e.target.value })}
-                        >
-                            <option value="High">High</option>
-                            <option value="Medium">Medium</option>
-                            <option value="Low">Low</option>
-                        </select>
-                        <textarea
-                            placeholder="Description"
-                            value={newCause.description}
-                            onChange={e => setNewCause({ ...newCause, description: e.target.value })}
-                        />
-                        <button type="submit" className="submit-btn">Save Cause</button>
+                    <form onSubmit={handleSaveCause} className="add-form">
+                        <h3>{editingCauseId ? 'Edit Cause' : 'New Cause'}</h3>
+                        <div className="form-group">
+                            <label>Title</label>
+                            <input
+                                value={newCause.title}
+                                onChange={e => setNewCause({ ...newCause, title: e.target.value })}
+                                required
+                            />
+                        </div>
+                        <div className="form-row">
+                            <div className="form-group">
+                                <label>Probability</label>
+                                <select
+                                    value={newCause.probability}
+                                    onChange={e => setNewCause({ ...newCause, probability: e.target.value })}
+                                >
+                                    <option value="High">High</option>
+                                    <option value="Medium">Medium</option>
+                                    <option value="Low">Low</option>
+                                </select>
+                            </div>
+                            <div className="form-group">
+                                <label>Category</label>
+                                <select
+                                    value={newCause.category}
+                                    onChange={e => setNewCause({ ...newCause, category: e.target.value })}
+                                >
+                                    <option value="">Select Category...</option>
+                                    {(config?.categories?.['risk_cause'] || []).map(cat => (
+                                        <option key={cat} value={cat}>{cat}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                        <div className="form-group">
+                            <label>Description</label>
+                            <textarea
+                                value={newCause.description}
+                                onChange={e => setNewCause({ ...newCause, description: e.target.value })}
+                                rows={3}
+                            />
+                        </div>
+                        <button type="submit" className="submit-btn">{editingCauseId ? 'Update Cause' : 'Save Cause'}</button>
                     </form>
                 )}
 
@@ -157,7 +266,11 @@ function RiskView() {
                         <div key={c.id} className="risk-card cause">
                             <div className="card-header">
                                 <span className="id-badge">{c.id.substring(0, 6)}</span>
-                                <span className={`probability-badge ${c.probability.toLowerCase()}`}>{c.probability}</span>
+                                <div className="card-actions">
+                                    <span className={`probability-badge ${c.probability.toLowerCase()}`}>{c.probability}</span>
+                                    {c.category && <span className="category-badge">{c.category}</span>}
+                                    <button className="icon-btn edit-icon" onClick={() => handleEditCause(c)} title="Edit">✎</button>
+                                </div>
                             </div>
                             <h3>{c.title}</h3>
                             <p>{c.description}</p>

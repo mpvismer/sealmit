@@ -16,7 +16,9 @@ class GitStorage:
         self.artifacts_path = os.path.join(project_path, "artifacts")
         try:
             os.makedirs(self.artifacts_path, exist_ok=True)
+            print(f"DEBUG: Initializing repo at {project_path}")
             self.repo = self._init_repo()
+            print(f"DEBUG: Initialized repo at {project_path}")
             logger.info(f"Initialized GitStorage for project at {project_path}")
         except Exception as e:
             logger.error(f"Failed to initialize GitStorage at {project_path}: {str(e)}")
@@ -43,6 +45,17 @@ class GitStorage:
             logger.error(f"Failed to initialize Git repository: {str(e)}")
             raise
 
+    def close(self):
+        """Close the Git repository object."""
+        if hasattr(self, 'repo') and self.repo:
+            self.repo.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
+
     def save_draft(self, state: ProjectState):
         """Save project state to XML files without committing."""
         try:
@@ -52,7 +65,7 @@ class GitStorage:
             config_root = ET.Element("ProjectConfig")
             ET.SubElement(config_root, "Name").text = state.config.name
             
-            # Save Levels (support both old str and new RequirementLevel format)
+            # Save Levels
             levels_elem = ET.SubElement(config_root, "Levels")
             for level in state.config.levels:
                 if isinstance(level, RequirementLevel):
@@ -60,13 +73,21 @@ class GitStorage:
                     ET.SubElement(level_elem, "Name").text = level.name
                     ET.SubElement(level_elem, "Description").text = level.description
                 else:
-                    # Backward compatibility: old string format
                     ET.SubElement(levels_elem, "Level").text = level
             
             # Save Settings
             settings_elem = ET.SubElement(config_root, "Settings")
             ET.SubElement(settings_elem, "EnforceSingleParent").text = str(state.config.settings.enforce_single_parent)
             ET.SubElement(settings_elem, "PreventOrphansAtLowerLevels").text = str(state.config.settings.prevent_orphans_at_lower_levels)
+
+            # Save Categories Config
+            if state.config.categories:
+                cats_config_elem = ET.SubElement(config_root, "CategoriesConfig")
+                for key, cats in state.config.categories.items():
+                    group_elem = ET.SubElement(cats_config_elem, "Group")
+                    ET.SubElement(group_elem, "Key").text = key
+                    for cat in cats:
+                        ET.SubElement(group_elem, "Category").text = cat
             
             tree = ET.ElementTree(config_root)
             ET.indent(tree, space="  ", level=0)
@@ -86,61 +107,107 @@ class GitStorage:
             ET.indent(tree, space="  ", level=0)
             tree.write(os.path.join(self.project_path, "traces.xml"), encoding="utf-8", xml_declaration=True)
 
-            # Save Artifacts
+            # Group Artifacts
+            # Create map of level name to ID
+            level_map = {}
+            for lvl in state.config.levels:
+                if isinstance(lvl, RequirementLevel):
+                    level_map[lvl.name] = lvl.id
+                # If it's a string (legacy), we don't have an ID, so we might fallback to name or generate one?
+                # Ideally we should migrate strings to RequirementLevel objects.
+                # For now, if it's a string, we treat it as name and ID.
+            
+            grouped_artifacts: Dict[str, List[BaseArtifact]] = {}
             for artifact in state.artifacts.values():
-                self._save_artifact(artifact)
+                key = self._get_artifact_group_key(artifact, level_map)
+                if key not in grouped_artifacts:
+                    grouped_artifacts[key] = []
+                grouped_artifacts[key].append(artifact)
+
+            # Save Artifact Groups
+            for f in os.listdir(self.artifacts_path):
+                if f.endswith(".xml"):
+                    os.remove(os.path.join(self.artifacts_path, f))
+
+            for key, artifacts in grouped_artifacts.items():
+                self._save_artifact_group(key, artifacts, state.config.categories.get(key, []))
             
             logger.info(f"Successfully saved draft with {len(state.artifacts)} artifacts and {len(state.traces)} traces")
         except Exception as e:
             logger.error(f"Failed to save draft: {str(e)}")
             raise
 
-    def _save_artifact(self, artifact: BaseArtifact):
-        """Save a single artifact to XML file."""
-        try:
-            root = ET.Element("Artifact")
-            ET.SubElement(root, "ID").text = artifact.id
-            ET.SubElement(root, "Type").text = artifact.type.value
-            ET.SubElement(root, "Title").text = artifact.title
+    def _get_artifact_group_key(self, artifact: BaseArtifact, level_map: Dict[str, str] = None) -> str:
+        if isinstance(artifact, Requirement):
+            if level_map and artifact.level in level_map:
+                return f"requirement_{level_map[artifact.level]}"
+            # Fallback if level name not in map (e.g. legacy or mismatch)
+            return f"requirement_{artifact.level}"
+        return artifact.type.value
+
+    def _get_group_filename(self, key: str) -> str:
+        # Sanitize filename
+        safe_key = "".join(c for c in key if c.isalnum() or c in ('_', '-'))
+        if key.startswith("requirement_"):
+            # key is requirement_{id} or requirement_{name}
+            suffix = safe_key.replace('requirement_', '')
+            return f"requirements_{suffix}.xml"
+        elif key == "risk_hazard":
+            return "risk_hazards.xml"
+        elif key == "risk_cause":
+            return "risk_causes.xml"
+        elif key == "verification_activity":
+            return "verification_activities.xml"
+        return f"{safe_key}.xml"
+
+    def _save_artifact_group(self, key: str, artifacts: List[BaseArtifact], categories: List[str]):
+        root = ET.Element("Artifacts")
+        
+        # Save Categories Definition for this file
+        if categories:
+            cats_elem = ET.SubElement(root, "Categories")
+            for cat in categories:
+                ET.SubElement(cats_elem, "Category").text = cat
+
+        for artifact in artifacts:
+            art_elem = ET.SubElement(root, "Artifact")
+            ET.SubElement(art_elem, "ID").text = artifact.id
+            ET.SubElement(art_elem, "Type").text = artifact.type.value
+            ET.SubElement(art_elem, "Title").text = artifact.title
             if artifact.description:
-                ET.SubElement(root, "Description").text = artifact.description
+                ET.SubElement(art_elem, "Description").text = artifact.description
+            if artifact.category:
+                ET.SubElement(art_elem, "Category").text = artifact.category
             
             # Type specific fields
             if isinstance(artifact, Requirement):
-                ET.SubElement(root, "Level").text = artifact.level
-                
-                # Save parent IDs (support both old parent_id and new parent_ids)
+                ET.SubElement(art_elem, "Level").text = artifact.level
                 if artifact.parent_ids:
-                    parent_ids_elem = ET.SubElement(root, "ParentIDs")
+                    parent_ids_elem = ET.SubElement(art_elem, "ParentIDs")
                     for parent_id in artifact.parent_ids:
                         ET.SubElement(parent_ids_elem, "ParentID").text = parent_id
                 elif artifact.parent_id:
-                    # Backward compatibility: save old parent_id format
-                    ET.SubElement(root, "ParentID").text = artifact.parent_id
-                
-                # Save justification if present
+                    ET.SubElement(art_elem, "ParentID").text = artifact.parent_id
                 if artifact.justification:
-                    ET.SubElement(root, "Justification").text = artifact.justification
+                    ET.SubElement(art_elem, "Justification").text = artifact.justification
             elif isinstance(artifact, RiskHazard):
                 if artifact.severity:
-                    ET.SubElement(root, "Severity").text = artifact.severity
+                    ET.SubElement(art_elem, "Severity").text = artifact.severity
             elif isinstance(artifact, RiskCause):
                 if artifact.probability:
-                    ET.SubElement(root, "Probability").text = artifact.probability
+                    ET.SubElement(art_elem, "Probability").text = artifact.probability
             elif isinstance(artifact, VerificationActivity):
-                ET.SubElement(root, "Method").text = artifact.method.value
+                ET.SubElement(art_elem, "Method").text = artifact.method.value
                 if artifact.procedure:
-                    ET.SubElement(root, "Procedure").text = artifact.procedure
+                    ET.SubElement(art_elem, "Procedure").text = artifact.procedure
                 if artifact.setup:
-                    ET.SubElement(root, "Setup").text = artifact.setup
-                ET.SubElement(root, "Passed").text = str(artifact.passed)
+                    ET.SubElement(art_elem, "Setup").text = artifact.setup
+                ET.SubElement(art_elem, "Passed").text = str(artifact.passed)
 
-            tree = ET.ElementTree(root)
-            ET.indent(tree, space="  ", level=0)
-            tree.write(os.path.join(self.artifacts_path, f"{artifact.id}.xml"), encoding="utf-8", xml_declaration=True)
-        except Exception as e:
-            logger.error(f"Failed to save artifact {artifact.id}: {str(e)}")
-            raise
+        tree = ET.ElementTree(root)
+        ET.indent(tree, space="  ", level=0)
+        filename = self._get_group_filename(key)
+        tree.write(os.path.join(self.artifacts_path, filename), encoding="utf-8", xml_declaration=True)
 
     def load_project(self) -> ProjectState:
         """Load project state from XML files."""
@@ -161,28 +228,22 @@ class GitStorage:
             root = tree.getroot()
             name = root.find("Name").text
             
-            # Load levels (support both old str and new RequirementLevel format)
+            # Load levels
             levels = []
             levels_elem = root.find("Levels")
             if levels_elem is not None:
                 for level_elem in levels_elem.findall("Level"):
-                    # Check if it's new format (with Name/Description) or old format (just text)
                     name_elem = level_elem.find("Name")
                     if name_elem is not None:
-                        # New format
                         desc_elem = level_elem.find("Description")
                         levels.append(RequirementLevel(
                             name=name_elem.text,
                             description=(desc_elem.text or "") if desc_elem is not None else ""
                         ))
                     else:
-                        # Old format - convert to RequirementLevel for consistency
-                        levels.append(RequirementLevel(
-                            name=level_elem.text,
-                            description=""
-                        ))
+                        levels.append(RequirementLevel(name=level_elem.text, description=""))
             
-            # Load settings (with defaults if not present)
+            # Load settings
             settings = ProjectSettings()
             settings_elem = root.find("Settings")
             if settings_elem is not None:
@@ -192,8 +253,17 @@ class GitStorage:
                 prevent_elem = settings_elem.find("PreventOrphansAtLowerLevels")
                 if prevent_elem is not None:
                     settings.prevent_orphans_at_lower_levels = prevent_elem.text == "True"
+
+            # Load Categories Config
+            categories = {}
+            cats_config_elem = root.find("CategoriesConfig")
+            if cats_config_elem is not None:
+                for group_elem in cats_config_elem.findall("Group"):
+                    key = group_elem.find("Key").text
+                    cats = [c.text for c in group_elem.findall("Category")]
+                    categories[key] = cats
             
-            config = ProjectConfig(name=name, levels=levels, settings=settings)
+            config = ProjectConfig(name=name, levels=levels, settings=settings, categories=categories)
 
             # Load Traces
             traces = []
@@ -214,66 +284,76 @@ class GitStorage:
             if os.path.exists(self.artifacts_path):
                 for filename in os.listdir(self.artifacts_path):
                     if filename.endswith(".xml"):
-                        tree = ET.parse(os.path.join(self.artifacts_path, filename))
-                        root = tree.getroot()
-                        art_type = ArtifactType(root.find("Type").text)
-                        art_id = root.find("ID").text
-                        title = root.find("Title").text
-                        desc = root.find("Description").text if root.find("Description") is not None else None
-                        
-                        if art_type == ArtifactType.REQUIREMENT:
-                            # Load parent IDs (support both old parent_id and new parent_ids)
-                            parent_ids = []
-                            parent_id = None
+                        try:
+                            tree = ET.parse(os.path.join(self.artifacts_path, filename))
+                            root = tree.getroot()
                             
-                            # Check for new format (ParentIDs)
-                            parent_ids_elem = root.find("ParentIDs")
-                            if parent_ids_elem is not None:
-                                parent_ids = [p.text for p in parent_ids_elem.findall("ParentID")]
-                            else:
-                                # Check for old format (ParentID)
-                                parent_id_elem = root.find("ParentID")
-                                if parent_id_elem is not None:
-                                    parent_id = parent_id_elem.text
-                                    parent_ids = [parent_id] if parent_id else []
-                            
-                            # Load justification
-                            justification = None
-                            justification_elem = root.find("Justification")
-                            if justification_elem is not None:
-                                justification = justification_elem.text
-                            
-                            artifacts[art_id] = Requirement(
-                                id=art_id, title=title, description=desc,
-                                level=root.find("Level").text,
-                                parent_id=parent_id,
-                                parent_ids=parent_ids,
-                                justification=justification
-                            )
-                        elif art_type == ArtifactType.RISK_HAZARD:
-                            artifacts[art_id] = RiskHazard(
-                                id=art_id, title=title, description=desc,
-                                severity=root.find("Severity").text if root.find("Severity") is not None else None
-                            )
-                        elif art_type == ArtifactType.RISK_CAUSE:
-                            artifacts[art_id] = RiskCause(
-                                id=art_id, title=title, description=desc,
-                                probability=root.find("Probability").text if root.find("Probability") is not None else None
-                            )
-                        elif art_type == ArtifactType.VERIFICATION_ACTIVITY:
-                            artifacts[art_id] = VerificationActivity(
-                                id=art_id, title=title, description=desc,
-                                method=VerificationMethod(root.find("Method").text),
-                                procedure=root.find("Procedure").text if root.find("Procedure") is not None else None,
-                                setup=root.find("Setup").text if root.find("Setup") is not None else None,
-                                passed=root.find("Passed").text == "True"
-                            )
+                            # Check if it's a group file or single artifact
+                            if root.tag == "Artifacts":
+                                # Group file
+                                for art_elem in root.findall("Artifact"):
+                                    self._parse_artifact_element(art_elem, artifacts)
+                            elif root.tag == "Artifact":
+                                # Single artifact (legacy)
+                                self._parse_artifact_element(root, artifacts)
+                        except Exception as e:
+                            logger.error(f"Error loading file {filename}: {e}")
 
             logger.info(f"Successfully loaded project with {len(artifacts)} artifacts and {len(traces)} traces")
             return ProjectState(config=config, artifacts=artifacts, traces=traces)
         except Exception as e:
             logger.error(f"Failed to load project: {str(e)}")
             raise
+
+    def _parse_artifact_element(self, elem: ET.Element, artifacts: Dict):
+        art_type = ArtifactType(elem.find("Type").text)
+        art_id = elem.find("ID").text
+        title = elem.find("Title").text
+        desc = elem.find("Description").text if elem.find("Description") is not None else None
+        category = elem.find("Category").text if elem.find("Category") is not None else None
+        
+        if art_type == ArtifactType.REQUIREMENT:
+            parent_ids = []
+            parent_id = None
+            parent_ids_elem = elem.find("ParentIDs")
+            if parent_ids_elem is not None:
+                parent_ids = [p.text for p in parent_ids_elem.findall("ParentID")]
+            else:
+                parent_id_elem = elem.find("ParentID")
+                if parent_id_elem is not None:
+                    parent_id = parent_id_elem.text
+                    parent_ids = [parent_id] if parent_id else []
+            
+            justification = None
+            justification_elem = elem.find("Justification")
+            if justification_elem is not None:
+                justification = justification_elem.text
+            
+            artifacts[art_id] = Requirement(
+                id=art_id, title=title, description=desc, category=category,
+                level=elem.find("Level").text,
+                parent_id=parent_id,
+                parent_ids=parent_ids,
+                justification=justification
+            )
+        elif art_type == ArtifactType.RISK_HAZARD:
+            artifacts[art_id] = RiskHazard(
+                id=art_id, title=title, description=desc, category=category,
+                severity=elem.find("Severity").text if elem.find("Severity") is not None else None
+            )
+        elif art_type == ArtifactType.RISK_CAUSE:
+            artifacts[art_id] = RiskCause(
+                id=art_id, title=title, description=desc, category=category,
+                probability=elem.find("Probability").text if elem.find("Probability") is not None else None
+            )
+        elif art_type == ArtifactType.VERIFICATION_ACTIVITY:
+            artifacts[art_id] = VerificationActivity(
+                id=art_id, title=title, description=desc, category=category,
+                method=VerificationMethod(elem.find("Method").text),
+                procedure=elem.find("Procedure").text if elem.find("Procedure") is not None else None,
+                setup=elem.find("Setup").text if elem.find("Setup") is not None else None,
+                passed=elem.find("Passed").text == "True"
+            )
 
     def commit(self, message: str):
         """Commit all changes to Git repository."""
