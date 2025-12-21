@@ -3,7 +3,7 @@ import logging
 import git
 import xml.etree.ElementTree as ET
 from typing import Optional, Dict, List
-from models import ProjectState, ProjectConfig, BaseArtifact, Trace, ArtifactType, Requirement, RiskHazard, RiskCause, VerificationActivity, VerificationMethod, RequirementLevel, ProjectSettings
+from .models import ProjectState, ProjectConfig, BaseArtifact, Trace, ArtifactType, Requirement, RiskHazard, RiskCause, VerificationActivity, VerificationMethod, RequirementGrouping, ProjectSettings
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)

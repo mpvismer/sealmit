@@ -34,7 +34,8 @@ class BaseArtifact(BaseModel):
 
 class Requirement(BaseArtifact):
     type: ArtifactType = ArtifactType.REQUIREMENT
-    level: str  # e.g., "User", "System", "Performance"
+    grouping_id: Optional[str] = None  # ID of the RequirementGrouping
+    level: Optional[str] = None  # Deprecated in favor of grouping_id, kept for backward compatibility
     parent_id: Optional[str] = None  # Deprecated, kept for backward compatibility
     parent_ids: List[str] = Field(default_factory=list)  # Multiple parents support
     justification: Optional[str] = None  # Rationale for the requirement

@@ -2,7 +2,7 @@ import os
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from api import projects, artifacts, ai
+from app.api import projects, artifacts, ai
 
 # Create a new app that mounts the API and serves static files
 app = FastAPI(title="SEALMit - ASIG Server")
@@ -14,8 +14,8 @@ app.include_router(artifacts.router, prefix="/api/artifacts", tags=["artifacts"]
 app.include_router(ai.router, prefix="/api/ai", tags=["ai"])
 
 # Serve Static Files
-# Go up one level from backend/ to root, then into frontend/dist
-frontend_dist = os.path.join(os.path.dirname(os.path.dirname(__file__)), "frontend", "dist")
+# Go up two levels from backend/runners/ to root, then into frontend/dist
+frontend_dist = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "frontend", "dist")
 
 if os.path.exists(frontend_dist):
     # Mount assets directory explicitly

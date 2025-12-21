@@ -21,7 +21,7 @@ function RequirementsView() {
     const [newReq, setNewReq] = useState({
         title: '',
         description: '',
-        level: '',
+        grouping_id: '',
         parent_ids: [],
         justification: '',
         category: ''
@@ -55,8 +55,8 @@ function RequirementsView() {
             setLevels(normalizedLevels);
 
             // Set default level if not set
-            if (!newReq.level && normalizedLevels.length > 0) {
-                setNewReq(prev => ({ ...prev, level: normalizedLevels[0].name }));
+            if (!newReq.grouping_id && normalizedLevels.length > 0) {
+                setNewReq(prev => ({ ...prev, grouping_id: normalizedLevels[0].id }));
             }
 
             if (settingsRes.ok) {
@@ -72,9 +72,9 @@ function RequirementsView() {
     };
 
     const validateRequirement = (req, currentLevels, allReqs) => {
-        if (!req.level) return { valid: false, message: 'Level is required' };
+        if (!req.grouping_id) return { valid: false, message: 'Level is required' };
 
-        const levelIndex = currentLevels.findIndex(l => l.name === req.level);
+        const levelIndex = currentLevels.findIndex(l => l.id === req.grouping_id);
         if (levelIndex === -1) return { valid: false, message: 'Invalid level' };
 
         // 1. Single Parent Rule
@@ -125,12 +125,13 @@ function RequirementsView() {
             return;
         }
 
+
         const payload = {
             type: 'requirement',
             title: newReq.title,
             description: newReq.description,
             justification: newReq.justification,
-            level: newReq.level,
+            grouping_id: newReq.grouping_id,
             parent_ids: newReq.parent_ids,
             category: newReq.category
         };
@@ -155,7 +156,7 @@ function RequirementsView() {
                     title: '',
                     description: '',
                     justification: '',
-                    level: levels[0]?.name || '',
+                    grouping_id: levels[0]?.id || '',
                     parent_ids: [],
                     category: ''
                 });
@@ -171,11 +172,18 @@ function RequirementsView() {
     };
 
     const handleEdit = (req) => {
+        // Find grouping_id from existing req, or map from level name if legacy
+        let gid = req.grouping_id;
+        if (!gid && req.level) {
+            const found = levels.find(l => l.name === req.level);
+            if (found) gid = found.id;
+        }
+
         setNewReq({
             title: req.title,
             description: req.description || '',
             justification: req.justification || '',
-            level: req.level,
+            grouping_id: gid || levels[0]?.id || '',
             parent_ids: req.parent_ids || (req.parent_id ? [req.parent_id] : []),
             category: req.category || ''
         });
@@ -192,7 +200,7 @@ function RequirementsView() {
             title: '',
             description: '',
             justification: '',
-            level: levels[0]?.name || '',
+            grouping_id: levels[0]?.id || '',
             parent_ids: [],
             category: ''
         });
@@ -294,11 +302,11 @@ function RequirementsView() {
                             <div className="form-group">
                                 <label>Level</label>
                                 <select
-                                    value={newReq.level}
-                                    onChange={e => setNewReq({ ...newReq, level: e.target.value })}
+                                    value={newReq.grouping_id}
+                                    onChange={e => setNewReq({ ...newReq, grouping_id: e.target.value })}
                                 >
                                     {levels.map(level => (
-                                        <option key={level.name} value={level.name}>{level.name}</option>
+                                        <option key={level.id} value={level.id}>{level.name}</option>
                                     ))}
                                 </select>
                             </div>
@@ -311,8 +319,8 @@ function RequirementsView() {
                                 >
                                     <option value="">Select Category...</option>
                                     {(() => {
-                                        const currentLevel = levels.find(l => l.name === newReq.level);
-                                        const levelId = currentLevel?.id || newReq.level;
+                                        const currentLevel = levels.find(l => l.id === newReq.grouping_id);
+                                        const levelId = currentLevel?.id || newReq.grouping_id;
                                         const cats = config?.categories?.[`requirement_${levelId}`] || [];
                                         return cats.map(cat => (
                                             <option key={cat} value={cat}>{cat}</option>
@@ -339,7 +347,7 @@ function RequirementsView() {
                                 {settings.enforce_single_parent && <option value="">None</option>}
                                 {(() => {
                                     // Filter parents to only show valid levels (immediate upper level)
-                                    const currentLevelIndex = levels.findIndex(l => l.name === newReq.level);
+                                    const currentLevelIndex = levels.findIndex(l => l.id === newReq.grouping_id);
                                     let validParentLevelName = null;
                                     if (currentLevelIndex > 0) {
                                         validParentLevelName = levels[currentLevelIndex - 1].name;

@@ -26,20 +26,20 @@ graph TB
     end
     
     subgraph "Application Layer"
-        ASIG[ASIG Server<br/>asig_server.py]
-        API[FastAPI Application<br/>main.py]
+        ASIG[ASIG Server<br/>runners/asig_server.py]
+        API[FastAPI Application<br/>app/main.py]
         Frontend[React Frontend<br/>Vite Build]
     end
     
     subgraph "Business Logic Layer"
-        ProjectAPI[Projects API<br/>api/projects.py]
-        ArtifactAPI[Artifacts API<br/>api/artifacts.py]
-        AIAPI[AI API<br/>api/ai.py]
-        Models[Data Models<br/>models.py]
+        ProjectAPI[Projects API<br/>app/api/projects.py]
+        ArtifactAPI[Artifacts API<br/>app/api/artifacts.py]
+        AIAPI[AI API<br/>app/api/ai.py]
+        Models[Data Models<br/>app/core/models.py]
     end
     
     subgraph "Data Layer"
-        Storage[Git Storage<br/>storage.py]
+        Storage[Git Storage<br/>app/core/storage.py]
         Git[Git Repository]
         XML[XML Files]
     end
@@ -113,7 +113,7 @@ graph LR
 
 ### 3.2 Application Layer
 
-#### ASIG Server (`asig_server.py`)
+#### ASIG Server (`runners/asig_server.py`)
 - **Technology**: FastAPI + Static File Serving
 - **Responsibility**: 
   - Serve React frontend static files
@@ -121,7 +121,7 @@ graph LR
   - Coordinate web deployment
 - **Port**: 8080 (default)
 
-#### FastAPI Application (`main.py`)
+#### FastAPI Application (`app/main.py`)
 - **Technology**: FastAPI, Uvicorn
 - **Responsibility**:
   - Define API routes and endpoints
@@ -140,7 +140,7 @@ graph LR
 
 ### 3.3 Business Logic Layer
 
-#### Projects API (`api/projects.py`)
+#### Projects API (`app/api/projects.py`)
 - **Responsibility**: Project lifecycle management
 - **Endpoints**:
   - `GET /api/projects/` - List all projects
@@ -150,7 +150,7 @@ graph LR
   - `GET /api/projects/{name}/settings` - Get project settings
   - `PUT /api/projects/{name}/settings` - Update project settings
 
-#### Artifacts API (`api/artifacts.py`)
+#### Artifacts API (`app/api/artifacts.py`)
 - **Responsibility**: Artifact and trace management
 - **Endpoints**:
   - `POST /api/artifacts/{project}/artifacts` - Create artifact
@@ -159,13 +159,13 @@ graph LR
   - `POST /api/artifacts/{project}/traces` - Create trace
   - `POST /api/artifacts/{project}/commit` - Commit changes
 
-#### AI API (`api/ai.py`)
+#### AI API (`app/api/ai.py`)
 - **Responsibility**: AI assistant integration
 - **Endpoints**:
   - `POST /api/ai/chat` - Chat with AI assistant
 - **Status**: Placeholder implementation, Strands Agents integration planned
 
-#### Data Models (`models.py`)
+#### Data Models (`app/core/models.py`)
 - **Responsibility**: Define data structures and validation
 - **Components**:
   - Enumerations (TraceType, ArtifactType, VerificationMethod)
@@ -174,7 +174,7 @@ graph LR
 
 ### 3.4 Data Layer
 
-#### Git Storage (`storage.py`)
+#### Git Storage (`app/core/storage.py`)
 - **Responsibility**: Persistence and version control
 - **Key Operations**:
   - Initialize Git repository

@@ -1,13 +1,23 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { vi, describe, test, expect, beforeEach } from 'vitest';
+import { vi } from 'vitest';
 import ProjectDashboard from '../../pages/ProjectDashboard';
 
+import React from 'react';
+
 // Mock child components to avoid complex rendering and focus on dashboard structure
-vi.mock('../../pages/RequirementsView', () => ({ default: () => <div>Requirements View</div> }));
-vi.mock('../../pages/RiskView', () => ({ default: () => <div>Risk View</div> }));
-vi.mock('../../pages/VerificationView', () => ({ default: () => <div>Verification View</div> }));
-vi.mock('../../pages/ProjectSettings', () => ({ default: () => <div>Settings View</div> }));
+vi.mock('../../pages/RequirementsView', () => ({
+    default: () => React.createElement('div', null, 'Requirements View')
+}));
+vi.mock('../../pages/RiskView', () => ({
+    default: () => React.createElement('div', null, 'Risk View')
+}));
+vi.mock('../../pages/VerificationView', () => ({
+    default: () => React.createElement('div', null, 'Verification View')
+}));
+vi.mock('../../pages/ProjectSettings', () => ({
+    default: () => React.createElement('div', null, 'Settings View')
+}));
 
 global.fetch = vi.fn();
 
@@ -17,7 +27,14 @@ describe('ProjectDashboard Integration', () => {
         fetch.mockResolvedValue({
             ok: true,
             json: () => Promise.resolve({
-                config: { name: 'TestProject' },
+                config: {
+                    name: 'TestProject',
+                    levels: ['User', 'System'],
+                    groupings: [
+                        { id: 'l1', name: 'User', level: 1 },
+                        { id: 'l2', name: 'System', level: 2 }
+                    ]
+                },
                 artifacts: {},
                 traces: []
             })
@@ -49,7 +66,7 @@ describe('ProjectDashboard Integration', () => {
 
     test('navigates to requirements view', async () => {
         render(
-            <MemoryRouter initialEntries={['/project/TestProject/requirements']}>
+            <MemoryRouter initialEntries={['/project/TestProject/requirements/User']}>
                 <Routes>
                     <Route path="/project/:projectName/*" element={<ProjectDashboard />} />
                 </Routes>

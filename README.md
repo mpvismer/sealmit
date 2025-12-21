@@ -54,13 +54,13 @@ cd backend
 uv sync
 
 # Run development server (API only, port 8000)
-uv run uvicorn main:app --reload --port 8000
+uv run uvicorn app.main:app --reload --port 8000
 
 # OR run ASIG server (serves frontend + API, port 8080)
-uv run python asig_server.py
+uv run python runners/asig_server.py
 
 # OR run desktop application
-uv run python desktop_app.py
+uv run python runners/desktop_app.py
 ```
 
 ### Frontend Setup
@@ -114,18 +114,23 @@ npm run build
 ```
 sealmit/
 ├── backend/                    # Python backend
-│   ├── api/                   # API endpoints
-│   │   ├── projects.py        # Project management
-│   │   ├── artifacts.py       # Artifact CRUD
-│   │   └── ai.py              # AI assistant
+│   ├── app/                   # Core application package
+│   │   ├── api/               # API endpoints
+│   │   │   ├── projects.py    # Project management
+│   │   │   ├── artifacts.py   # Artifact CRUD
+│   │   │   └── ai.py          # AI assistant
+│   │   ├── core/              # Core logic & data models
+│   │   │   ├── models.py      # Data models
+│   │   │   └── storage.py     # Git storage layer
+│   │   └── main.py            # FastAPI application entry point
+│   ├── runners/               # Standalone entry points
+│   │   ├── asig_server.py     # Web server
+│   │   └── desktop_app.py     # Desktop launcher
+│   ├── scripts/               # Maintenance scripts
+│   │   └── verify_groupings_storage.py
 │   ├── tests/                 # Integration tests
 │   │   ├── conftest.py        # Test fixtures
 │   │   └── integration/       # API integration tests
-│   ├── main.py                # FastAPI application
-│   ├── asig_server.py         # Web server
-│   ├── desktop_app.py         # Desktop launcher
-│   ├── models.py              # Data models
-│   ├── storage.py             # Git storage layer
 │   └── pyproject.toml         # Dependencies
 ├── frontend/                   # React frontend
 │   ├── src/
@@ -283,7 +288,7 @@ npm run build
 
 # Run ASIG server
 cd ../backend
-uv run python asig_server.py
+uv run python runners/asig_server.py
 ```
 
 Access at: http://localhost:8080
@@ -297,7 +302,7 @@ npm run build
 
 # Run desktop app
 cd ../backend
-uv run python desktop_app.py
+uv run python runners/desktop_app.py
 ```
 
 A native window will open with the application.

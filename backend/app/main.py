@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from api import projects, artifacts, ai
+from app.api import projects, artifacts, ai
 
 app = FastAPI(title="SEALMit API")
 

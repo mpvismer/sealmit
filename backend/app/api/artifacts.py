@@ -2,8 +2,8 @@ import os
 import logging
 from fastapi import APIRouter, HTTPException, Body
 from typing import List, Union
-from models import ProjectState, BaseArtifact, Requirement, RiskHazard, RiskCause, VerificationActivity, Trace
-from storage import GitStorage
+from app.core.models import ProjectState, BaseArtifact, Requirement, RiskHazard, RiskCause, VerificationActivity, Trace
+from app.core.storage import GitStorage
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -38,6 +38,26 @@ def validate_requirement(requirement: Requirement, state: ProjectState) -> None:
     parent_ids = requirement.parent_ids.copy() if requirement.parent_ids else []
     if requirement.parent_id and requirement.parent_id not in parent_ids:
         parent_ids.append(requirement.parent_id)
+
+    # Resolve grouping_id if missing but level is present (Backward compatibility)
+    if not requirement.grouping_id and requirement.level:
+        # Find grouping by name
+        found_group = next((g for g in state.config.groupings if g.name == requirement.level), None)
+        if found_group:
+            requirement.grouping_id = found_group.id
+    
+    # Validate grouping_id
+    current_grouping = None
+    if requirement.grouping_id:
+        current_grouping = next((g for g in state.config.groupings if g.id == requirement.grouping_id), None)
+        if not current_grouping:
+             raise HTTPException(status_code=400, detail=f"Invalid requirement grouping ID: {requirement.grouping_id}")
+        # Sync level name for backward compatibility
+        requirement.level = current_grouping.name
+    elif requirement.level:
+         raise HTTPException(status_code=400, detail=f"Invalid requirement level: {requirement.level}")
+    else:
+        raise HTTPException(status_code=400, detail="Requirement must have a grouping (level)")
     
     # Validate single parent enforcement
     if settings.enforce_single_parent and len(parent_ids) > 1:
@@ -47,18 +67,16 @@ def validate_requirement(requirement: Requirement, state: ProjectState) -> None:
         )
     
     # Validate orphan prevention
-    if settings.prevent_orphans_at_lower_levels:
-        # Check if this is a top-level requirement
-        level_names = state.config.get_level_names()
-        top_level_name = state.config.get_top_level_name()
-        
-        is_top_level = requirement.level == top_level_name
+    if settings.prevent_orphans_at_lower_levels and current_grouping:
+        # Check if this is a top-level requirement (lowest level number, usually 1)
+        min_level = min((g.level for g in state.config.groupings), default=1)
+        is_top_level = current_grouping.level == min_level
         
         # If not top-level and has no parents, it's an orphan
         if not is_top_level and len(parent_ids) == 0:
             raise HTTPException(
                 status_code=400,
-                detail=f"Project settings prevent orphan requirements at lower levels. Requirements at level '{requirement.level}' must have at least one parent."
+                detail=f"Project settings prevent orphan requirements at lower levels. Requirements at level '{current_grouping.name}' must have at least one parent."
             )
     
     # Validate parent IDs exist

@@ -3,7 +3,7 @@ import threading
 import sys
 import os
 import uvicorn
-from asig_server import app
+from .asig_server import app
 
 def start_server():
     uvicorn.run(app, host="127.0.0.1", port=8080, log_level="error")

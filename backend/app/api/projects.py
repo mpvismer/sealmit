@@ -3,8 +3,8 @@ import re
 import logging
 from fastapi import APIRouter, HTTPException
 from typing import List, Dict
-from models import ProjectConfig, ProjectState, ProjectSettings, RequirementGrouping
-from storage import GitStorage
+from app.core.models import ProjectConfig, ProjectState, ProjectSettings, RequirementGrouping
+from app.core.storage import GitStorage
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)

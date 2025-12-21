@@ -12,16 +12,24 @@ The SEALMit backend is a Python-based REST API built with **FastAPI**, providing
 
 ```
 backend/
-├── api/                        # API route modules
+├── app/                        # Core application package
+│   ├── api/                    # API route modules
+│   │   ├── __init__.py
+│   │   ├── projects.py        # Project management endpoints
+│   │   ├── artifacts.py       # Artifact and trace CRUD
+│   │   └── ai.py              # AI assistant integration
+│   ├── core/                  # Core business logic
+│   │   ├── __init__.py
+│   │   ├── models.py          # Pydantic data models
+│   │   └── storage.py         # Git-based XML storage layer
 │   ├── __init__.py
-│   ├── projects.py            # Project management endpoints
-│   ├── artifacts.py           # Artifact and trace CRUD
-│   └── ai.py                  # AI assistant integration
-├── main.py                    # FastAPI application entry point
-├── asig_server.py             # ASIG web server (serves frontend + API)
-├── desktop_app.py             # Desktop application launcher
-├── models.py                  # Pydantic data models
-├── storage.py                 # Git-based XML storage layer
+│   └── main.py                # FastAPI application entry point
+├── runners/                   # Standalone entry points
+│   ├── asig_server.py         # ASIG web server (serves frontend + API)
+│   └── desktop_app.py         # Desktop application launcher
+├── scripts/                   # Maintenance scripts
+│   └── verify_groupings_storage.py
+├── tests/                     # Integration tests
 ├── pyproject.toml             # Dependencies and project metadata
 └── README.md                  # Backend-specific documentation
 ```
@@ -30,18 +38,18 @@ backend/
 
 | Module | Responsibility | Key Components |
 |--------|---------------|----------------|
-| **models.py** | Data structures and validation | Enums, Pydantic models |
-| **storage.py** | Persistence and version control | GitStorage class |
-| **api/projects.py** | Project lifecycle management | List, create, get projects |
-| **api/artifacts.py** | Artifact and trace operations | CRUD for artifacts and traces |
-| **api/ai.py** | AI assistant integration | Chat endpoint |
-| **main.py** | FastAPI application setup | CORS, routing, middleware |
-| **asig_server.py** | Web deployment server | Static file serving, API proxy |
-| **desktop_app.py** | Desktop deployment launcher | PyWebView integration |
+| **app/core/models.py** | Data structures and validation | Enums, Pydantic models |
+| **app/core/storage.py** | Persistence and version control | GitStorage class |
+| **app/api/projects.py** | Project lifecycle management | List, create, get projects |
+| **app/api/artifacts.py** | Artifact and trace operations | CRUD for artifacts and traces |
+| **app/api/ai.py** | AI assistant integration | Chat endpoint |
+| **app/main.py** | FastAPI application setup | CORS, routing, middleware |
+| **runners/asig_server.py** | Web deployment server | Static file serving, API proxy |
+| **runners/desktop_app.py** | Desktop deployment launcher | PyWebView integration |
 
 ---
 
-## 3. Data Models (`models.py`)
+## 3. Data Models (`app/core/models.py`)
 
 ### 3.1 Enumerations
 
@@ -123,7 +131,8 @@ class BaseArtifact(BaseModel):
 ```python
 class Requirement(BaseArtifact):
     type: ArtifactType = ArtifactType.REQUIREMENT
-    level: str                        # e.g., "User", "System", "Performance"
+    grouping_id: Optional[str] = None # ID of the RequirementGrouping
+    level: Optional[str] = None       # Deprecated (name of grouping, kept for backward compatibility)
     parent_id: Optional[str] = None   # UUID of parent requirement
 ```
 
@@ -131,7 +140,7 @@ class Requirement(BaseArtifact):
 
 **Hierarchy**: Requirements can form parent-child relationships via `parent_id`.
 
-**Levels**: Configurable per project (e.g., User, System, Performance, Interface).
+**Levels**: Associated with a `RequirementGrouping` via `grouping_id`. The `level` field is deprecated but synced for backward compatibility.
 
 #### RiskHazard
 ```python
@@ -219,7 +228,7 @@ class ProjectState(BaseModel):
 
 ---
 
-## 4. Storage Layer (`storage.py`)
+## 4. Storage Layer (`app/core/storage.py`)
 
 ### 4.1 GitStorage Class
 
@@ -380,7 +389,7 @@ def checkout(self, commit_hash: str):
 
 ## 5. API Endpoints
 
-### 5.1 Projects API (`api/projects.py`)
+### 5.1 Projects API (`app/api/projects.py`)
 
 #### List Projects
 ```http
@@ -455,7 +464,7 @@ def get_project(name: str):
 - 404: Project not found
 - 500: Load error
 
-### 5.2 Artifacts API (`api/artifacts.py`)
+### 5.2 Artifacts API (`app/api/artifacts.py`)
 
 #### Create Artifact
 ```http
@@ -614,7 +623,7 @@ def commit_changes(project_name: str, message: str):
 - 404: Project not found
 - 500: Commit error
 
-### 5.3 AI API (`api/ai.py`)
+### 5.3 AI API (`app/api/ai.py`)
 
 #### Chat with AI
 ```http
@@ -640,12 +649,12 @@ Content-Type: application/json
 
 ## 6. Application Entry Points
 
-### 6.1 FastAPI Application (`main.py`)
+### 6.1 FastAPI Application (`app/main.py`)
 
 ```python
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from api import projects, artifacts, ai
+from app.api import projects, artifacts, ai
 
 app = FastAPI(title="SEALMit API")
 
@@ -670,18 +679,18 @@ app.include_router(ai.router, prefix="/api/ai", tags=["ai"])
 
 **Run**: `uv run uvicorn main:app --reload --port 8000`
 
-### 6.2 ASIG Server (`asig_server.py`)
+### 6.2 ASIG Server (`runners/asig_server.py`)
 
 **Purpose**: Serve React frontend and proxy API requests.
 
 **Architecture**:
-- Serves static files from `../frontend/dist/`
+- Serves static files from `../../frontend/dist/`
 - Proxies `/api/*` requests to FastAPI backend
 - Single port (8080) for both frontend and API
 
 **Run**: `uv run python asig_server.py`
 
-### 6.3 Desktop Application (`desktop_app.py`)
+### 6.3 Desktop Application (`runners/desktop_app.py`)
 
 **Purpose**: Launch desktop application with PyWebView.
 
