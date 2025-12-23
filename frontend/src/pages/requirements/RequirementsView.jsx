@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import './RequirementsView.css';
 import RequirementFormModal from './RequirementFormModal';
+import TraceabilitySection from '../../components/TraceabilitySection';
 
 function RequirementsView() {
     const { projectName, levelName } = useParams();
@@ -18,6 +19,7 @@ function RequirementsView() {
     const [showAddForm, setShowAddForm] = useState(false);
     const [config, setConfig] = useState(null);
     const [selectedRequirement, setSelectedRequirement] = useState(null);
+    const [traces, setTraces] = useState([]);
 
 
 
@@ -34,6 +36,7 @@ function RequirementsView() {
             const projectData = await projectRes.json();
             setArtifacts(projectData.artifacts);
             setConfig(projectData.config);
+            if (projectData.traces) setTraces(projectData.traces);
 
             // Extract levels/groupings
             const rawLevels = projectData.config.levels || projectData.config.groupings || [];
@@ -322,6 +325,9 @@ function RequirementsView() {
                                 onEdit={handleEdit}
                                 onDelete={handleDelete}
                                 selected={selectedRequirement?.id === req.id}
+                                traces={traces}
+                                onTraceAdded={fetchData}
+                                projectName={projectName}
                             />
                         ))
                     )}
@@ -331,7 +337,7 @@ function RequirementsView() {
     );
 }
 
-function RequirementTreeNode({ requirement, getChildren, artifacts, levels, settings, validateRequirement, onSelect, onEdit, onDelete, selected, depth = 0 }) {
+function RequirementTreeNode({ requirement, getChildren, artifacts, levels, settings, validateRequirement, onSelect, onEdit, onDelete, selected, depth = 0, traces, onTraceAdded, projectName }) {
     const [expanded, setExpanded] = useState(true);
     const children = getChildren(requirement.id);
     const hasChildren = children.length > 0;
@@ -413,6 +419,35 @@ function RequirementTreeNode({ requirement, getChildren, artifacts, levels, sett
                                         ))}
                                     </div>
                                 )}
+
+                                <div className="node-traces">
+                                    <hr style={{ margin: '10px 0', borderColor: '#eee' }} />
+                                    <strong>Traceability:</strong>
+                                    {traces && (
+                                        <div className="existing-traces">
+                                            {traces.filter(t => t.source_id === requirement.id || t.target_id === requirement.id).map((t, idx) => {
+                                                const otherId = t.source_id === requirement.id ? t.target_id : t.source_id;
+                                                const otherArtifact = artifacts[otherId];
+                                                const direction = t.source_id === requirement.id ? '->' : '<-';
+                                                return (
+                                                    <div key={idx} className="trace-item">
+                                                        <span className="trace-arrow">{direction} {t.type}</span>: {otherArtifact ? otherArtifact.title : otherId}
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                    <div style={{ marginTop: '10px' }}>
+                                        <TraceabilitySection
+                                            projectName={projectName}
+                                            sourceArtifactId={requirement.id}
+                                            artifacts={artifacts}
+                                            onTraceAdded={onTraceAdded}
+                                            linkTypes={['mitigates']}
+                                            targetTypes={['risk_hazard', 'risk_cause']}
+                                        />
+                                    </div>
+                                </div>
                             </div>
                         )}
                     </div>
@@ -435,6 +470,9 @@ function RequirementTreeNode({ requirement, getChildren, artifacts, levels, sett
                             onDelete={onDelete}
                             selected={selected}
                             depth={depth + 1}
+                            traces={traces}
+                            onTraceAdded={onTraceAdded}
+                            projectName={projectName}
                         />
                     ))}
                 </div>

@@ -182,6 +182,11 @@ The system shall enforce that requirements at a lower level must trace to requir
 | **FR-VER-008** | The system SHALL automatically verify all sub-requirements when a parent requirement is verified | High | Automates status roll-up, reducing manual effort |
 | **FR-VER-009** | The system SHALL support partial verification of parent requirements | Medium | Allows incremental verification tracking |
 | **FR-VER-010** | The system SHALL calculate verification coverage for requirement hierarchies | Medium | Provides key metrics for project health and readiness |
+| **FR-VER-011** | The system SHALL support a "Verification Plan" as a collection of Verification Activities | High | conceptual grouping for all planned verification work |
+| **FR-VER-012** | Each Verification Activity SHALL define `test setup`, `configuration`, and `procedure` | High | precise definition of how to verify |
+| **FR-VER-013** | The system SHALL support creation of "Verification Result" artifacts | High | separating planning (Activity) from execution (Result) |
+| **FR-VER-014** | Verification Results SHALL record the execution outcome (Pass/Fail) and evidence | High | documenting the actual testing event |
+| **FR-VER-015** | Verification Results SHALL trace to the Verification Activity they executed | High | explicit link between plan and execution |
 
 ### 3.5 Traceability
 
@@ -195,6 +200,8 @@ The system shall enforce that requirements at a lower level must trace to requir
 | **FR-TRC-006** | The system SHALL support optional descriptions for trace relationships | Medium | Allows documenting the rationale for specific traces |
 | **FR-TRC-007** | The system SHALL prevent creation of invalid trace relationships | Medium | Maintains data integrity and prevents logical errors |
 | **FR-TRC-008** | The system SHALL display traceability information for each artifact | High | Provides visibility into upstream and downstream impacts |
+| **FR-TRC-009** | The system SHALL support EXECUTES traces (Verification Result -> Verification Activity) | High | Links the execution record to the defined plan |
+| **FR-TRC-010** | The system SHALL support detailed Mitigates traces (Requirement -> Risk) | High | Explicitly links requirements to the risks they handle |
 
 ### 3.6 Version Control
 

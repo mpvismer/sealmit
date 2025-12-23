@@ -290,20 +290,24 @@ graph LR
     VER[Verification<br/>Activity]
     HAZ[Risk Hazard]
     CAUSE[Risk Cause]
-    CTRL[Control<br/>Requirement]
-    
-    VER -->|VERIFIES| REQ
-    CTRL -->|SATISFIES| REQ
-    VER -->|VERIFIES| CTRL
-    CTRL -->|MITIGATES| HAZ
-    CAUSE -->|CAUSES| HAZ
-```
+The system implements a directed graph traceability model with specific allowed relationships:
 
-**Trace Types**:
-- **SATISFIES**: Design/implementation satisfies a requirement
-- **VERIFIES**: Verification activity verifies a requirement or design
-- **MITIGATES**: Control mitigates a risk hazard
-- **CAUSES**: Cause leads to a hazard
+- **SATISFIES**: Requirement (Child) -> Requirement (Parent)
+  - Indicates that the child requirement contributes to fulfilling the parent requirement.
+- **VERIFIES**: Verification Activity -> Requirement
+  - Indicates that the activity is designed to verify the linked requirement.
+- **MITIGATES**: Requirement -> Risk (Hazard/Cause)
+  - Indicates that the requirement acts as a control for the risk.
+- **CAUSES**: Risk Cause -> Risk Hazard
+  - Indicates the cause-effect relationship in the risk model.
+- **EXECUTES**: Verification Result -> Verification Activity
+  - Indicates that the result is an outcome of executing the planned activity.
+
+This model enforces a clear separation between:
+1.  **Problem Domain** (Risks)
+2.  **Solution Domain** (Requirements)
+3.  **Verification Planning** (Activities)
+4.  **Verification Execution** (Results)
 
 ### 4.3 Parent Tracing and Project Settings
 

@@ -9,12 +9,14 @@ class TraceType(str, Enum):
     VERIFIES = "verifies"
     MITIGATES = "mitigates"
     CAUSES = "causes"
+    EXECUTES = "executes"
 
 class ArtifactType(str, Enum):
     REQUIREMENT = "requirement"
     RISK_HAZARD = "risk_hazard"
     RISK_CAUSE = "risk_cause"
     VERIFICATION_ACTIVITY = "verification_activity"
+    VERIFICATION_RESULT = "verification_result"
 
 class Trace(BaseModel):
     source_id: str
@@ -58,7 +60,15 @@ class VerificationActivity(BaseArtifact):
     method: VerificationMethod
     procedure: Optional[str] = None
     setup: Optional[str] = None
-    passed: bool = False
+    configuration: Optional[str] = None
+    # passed is deprecated, derived from latest VerificationResult
+
+class VerificationResult(BaseArtifact):
+    type: ArtifactType = ArtifactType.VERIFICATION_RESULT
+    verdict: str  # PASS, FAIL, INCONCLUSIVE
+    evidence: Optional[str] = None
+    executed_by: Optional[str] = None
+    executed_at: datetime = Field(default_factory=datetime.now)
 
 class RequirementLevel(BaseModel):
     """Requirement level with name, description, and optional parent level for hierarchy."""
@@ -103,5 +113,5 @@ class ProjectConfig(BaseModel):
 
 class ProjectState(BaseModel):
     config: ProjectConfig
-    artifacts: Dict[str, Union[Requirement, RiskHazard, RiskCause, VerificationActivity, BaseArtifact]]
+    artifacts: Dict[str, Union[Requirement, RiskHazard, RiskCause, VerificationActivity, VerificationResult, BaseArtifact]]
     traces: List[Trace]

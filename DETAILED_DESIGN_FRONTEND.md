@@ -758,8 +758,14 @@ The following components are **fully implemented** and align with REQUIREMENTS.m
 - ✅ Hierarchical display (parent-child)
 - ✅ Create requirement form
 - ✅ Level selection
-- ✅ API integration (create, list)
+- **API integration (create, list)**:
 - **Requirements**: FR-REQ-001 through FR-REQ-008, FR-UI-004, FR-UI-005
+
+#### TraceabilitySection Component
+- ✅ Reusable component for linking artifacts
+- ✅ Support for multiple trace types (Mitigates, Verifies, etc.)
+- ✅ Integration into Requirement details and Risk details
+- **Requirements**: FR-TRC-001 through FR-TRC-005
 
 #### RiskView Component
 - ✅ Hazards listing
@@ -767,17 +773,24 @@ The following components are **fully implemented** and align with REQUIREMENTS.m
 - ✅ Create hazard form
 - ✅ Create cause form
 - ✅ Severity and probability display
-- ✅ API integration
+- **API integration**:
 - **Requirements**: FR-RISK-001 through FR-RISK-007, FR-UI-004, FR-UI-005
 
+#### RiskDetailsModal Component
+- ✅ Modal for viewing Hazard/Cause details
+- ✅ Traceability section for linking risks
+- ✅ API integration for adding traces
+- **Requirements**: FR-RISK-008 through FR-RISK-011, FR-TRC-005
+
 #### VerificationView Component
-- ✅ Verification activities listing
-- ✅ Method badges (TEST/ANALYSIS/REVIEW)
-- ✅ Pass/fail status display
-- ✅ Create verification form
-- ✅ Procedure and setup fields
-- ✅ API integration
-- **Requirements**: FR-VER-001 through FR-VER-006, FR-UI-004, FR-UI-005
+- ✅ Verification Plan (Activities) listing
+- ✅ Activity details (Method, Procedure, Setup, Configuration)
+- ✅ Results history (list of VerificationResult artifacts linked to selected Activity)
+- ✅ Create/Edit/Run Activity forms
+- **Traceability**:
+    - **VERIFIES**: Link Activity -> Requirement
+    - **EXECUTES**: Auto-link Result -> Activity on creation
+- **Requirements**: FR-VER-001 through FR-VER-015, FR-UI-004, FR-UI-005
 
 #### Assistant Component
 - ✅ Floating chat interface

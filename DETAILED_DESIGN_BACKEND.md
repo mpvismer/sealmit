@@ -173,10 +173,11 @@ class RiskCause(BaseArtifact):
 ```python
 class VerificationActivity(BaseArtifact):
     type: ArtifactType = ArtifactType.VERIFICATION_ACTIVITY
-    method: VerificationMethod        # TEST, ANALYSIS, or REVIEW
-    procedure: Optional[str] = None   # Test procedure or analysis method
-    setup: Optional[str] = None       # Test setup or configuration
-    passed: bool = False              # Pass/fail status
+    method: VerificationMethod # (TEST, ANALYSIS, REVIEW)
+    procedure: Optional[str] # Test procedure or analysis method
+    setup: Optional[str] # Test setup or configuration
+    configuration: Optional[str]  # Hardware/Software config
+    # passed: bool  <-- DEPRECATED/MOVED to VerificationResult (plan vs execution)
 ```
 
 **Purpose**: Represents a verification activity (test, analysis, or review).

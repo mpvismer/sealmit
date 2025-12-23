@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import './RiskView.css';
+import RiskDetailsModal from './RiskDetailsModal';
 
 function RiskView() {
     const { projectName } = useParams();
@@ -11,6 +12,8 @@ function RiskView() {
     const [editingCauseId, setEditingCauseId] = useState(null);
     const [showHazardForm, setShowHazardForm] = useState(false);
     const [showCauseForm, setShowCauseForm] = useState(false);
+    const [traces, setTraces] = useState([]);
+    const [selectedArtifact, setSelectedArtifact] = useState(null);
 
     // Form States
     const [newHazard, setNewHazard] = useState({ title: '', description: '', severity: 'Medium', category: '' });
@@ -23,6 +26,9 @@ function RiskView() {
             .then(data => {
                 setArtifacts(data.artifacts);
                 setConfig(data.config);
+                // Ensure traces are stored if returned, or we need to handle them. 
+                // Currently RiskView doesn't use traces state, I should add it.
+                if (data.traces) setTraces(data.traces);
                 setLoading(false);
             })
             .catch(err => {
@@ -183,13 +189,13 @@ function RiskView() {
 
                 <div className="cards-grid">
                     {hazards.map(h => (
-                        <div key={h.id} className="risk-card hazard">
+                        <div key={h.id} className="risk-card hazard" onClick={() => setSelectedArtifact(h)} style={{ cursor: 'pointer' }}>
                             <div className="card-header">
                                 <span className="id-badge">{h.id.substring(0, 6)}</span>
                                 <div className="card-actions">
                                     <span className={`severity-badge ${h.severity.toLowerCase()}`}>{h.severity}</span>
                                     {h.category && <span className="category-badge">{h.category}</span>}
-                                    <button className="icon-btn edit-icon" onClick={() => handleEditHazard(h)} title="Edit">✎</button>
+                                    <button className="icon-btn edit-icon" onClick={(e) => { e.stopPropagation(); handleEditHazard(h); }} title="Edit">✎</button>
                                 </div>
                             </div>
                             <h3>{h.title}</h3>
@@ -263,13 +269,13 @@ function RiskView() {
 
                 <div className="cards-grid">
                     {causes.map(c => (
-                        <div key={c.id} className="risk-card cause">
+                        <div key={c.id} className="risk-card cause" onClick={() => setSelectedArtifact(c)} style={{ cursor: 'pointer' }}>
                             <div className="card-header">
                                 <span className="id-badge">{c.id.substring(0, 6)}</span>
                                 <div className="card-actions">
                                     <span className={`probability-badge ${c.probability.toLowerCase()}`}>{c.probability}</span>
                                     {c.category && <span className="category-badge">{c.category}</span>}
-                                    <button className="icon-btn edit-icon" onClick={() => handleEditCause(c)} title="Edit">✎</button>
+                                    <button className="icon-btn edit-icon" onClick={(e) => { e.stopPropagation(); handleEditCause(c); }} title="Edit">✎</button>
                                 </div>
                             </div>
                             <h3>{c.title}</h3>
@@ -277,6 +283,16 @@ function RiskView() {
                         </div>
                     ))}
                 </div>
+                {selectedArtifact && (
+                    <RiskDetailsModal
+                        artifact={selectedArtifact}
+                        onClose={() => setSelectedArtifact(null)}
+                        projectName={projectName}
+                        artifacts={artifacts}
+                        traces={traces}
+                        onTraceAdded={fetchArtifacts}
+                    />
+                )}
             </div>
         </div>
     );

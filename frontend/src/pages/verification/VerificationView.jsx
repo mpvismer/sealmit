@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import './VerificationView.css';
+import TraceabilitySection from '../../components/TraceabilitySection';
 
 function VerificationView() {
     const { projectName } = useParams();
     const [artifacts, setArtifacts] = useState({});
     const [config, setConfig] = useState(null);
+    const [traces, setTraces] = useState([]);
     const [loading, setLoading] = useState(true);
     const [editingId, setEditingId] = useState(null);
     const [showForm, setShowForm] = useState(false);
@@ -17,8 +19,16 @@ function VerificationView() {
         method: 'test',
         procedure: '',
         setup: '',
-        passed: false,
+        configuration: '',
         category: ''
+    });
+
+    // Result Form State
+    const [showResultForm, setShowResultForm] = useState(null); // activityId being executed
+    const [newResult, setNewResult] = useState({
+        verdict: 'Pass',
+        evidence: '',
+        executed_by: 'User' // Placeholder for auth user
     });
 
     const fetchArtifacts = () => {
@@ -28,6 +38,7 @@ function VerificationView() {
             .then(data => {
                 setArtifacts(data.artifacts);
                 setConfig(data.config);
+                setTraces(data.traces || []);
                 setLoading(false);
             })
             .catch(err => {
@@ -49,7 +60,7 @@ function VerificationView() {
             method: newActivity.method,
             procedure: newActivity.procedure,
             setup: newActivity.setup,
-            passed: newActivity.passed,
+            configuration: newActivity.configuration,
             category: newActivity.category
         };
 
@@ -75,13 +86,53 @@ function VerificationView() {
                     method: 'test',
                     procedure: '',
                     setup: '',
-                    passed: false,
+                    configuration: '',
                     category: ''
                 });
                 fetchArtifacts();
             }
         } catch (err) {
             console.error('Error saving verification activity:', err);
+        }
+    };
+
+    const handleSaveResult = async (activityId) => {
+        const payload = {
+            type: 'verification_result',
+            title: `Result for ${activityId}`,
+            verdict: newResult.verdict,
+            evidence: newResult.evidence,
+            executed_by: newResult.executed_by
+        };
+
+        try {
+            // 1. Create Result
+            const res = await fetch(`/api/artifacts/${projectName}/artifacts`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                const resultArtifact = await res.json();
+
+                // 2. Create Trace (Result -> Activity)
+                await fetch(`/api/projects/${projectName}/traces`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        source_id: resultArtifact.id,
+                        target_id: activityId,
+                        type: 'executes'
+                    })
+                });
+
+                setShowResultForm(null);
+                setNewResult({ verdict: 'Pass', evidence: '', executed_by: 'User' });
+                fetchArtifacts(); // Refresh to show new result in list
+            }
+        } catch (err) {
+            console.error('Error saving verification result:', err);
         }
     };
 
@@ -92,7 +143,7 @@ function VerificationView() {
             method: activity.method,
             procedure: activity.procedure || '',
             setup: activity.setup || '',
-            passed: activity.passed || false,
+            configuration: activity.configuration || '',
             category: activity.category || ''
         });
         setEditingId(activity.id);
@@ -108,12 +159,28 @@ function VerificationView() {
             method: 'test',
             procedure: '',
             setup: '',
-            passed: false,
+            configuration: '',
             category: ''
         });
     };
 
     const activities = Object.values(artifacts).filter(a => a.type === 'verification_activity');
+    const results = Object.values(artifacts).filter(a => a.type === 'verification_result');
+
+    const getResultsForActivity = (activityId) => {
+        const executionTraces = traces.filter(t => t.target_id === activityId && t.type === 'executes');
+        const resultIds = executionTraces.map(t => t.source_id);
+        // Sort results by created_at (assuming newer is better, or string sort). Ideally sort by date.
+        // For now just returning filters.
+        return results.filter(r => resultIds.includes(r.id)).reverse(); // Show newest first if array order is chronological
+    };
+
+    const getLatestVerdict = (activityId) => {
+        const actResults = getResultsForActivity(activityId);
+        if (actResults.length === 0) return 'Pending';
+        // If we reversed, first is latest
+        return actResults[0].verdict;
+    };
 
     if (loading) return <div>Loading verification activities...</div>;
 
@@ -200,14 +267,13 @@ function VerificationView() {
                     </div>
 
                     <div className="form-group">
-                        <label className="checkbox-label">
-                            <input
-                                type="checkbox"
-                                checked={newActivity.passed}
-                                onChange={e => setNewActivity({ ...newActivity, passed: e.target.checked })}
-                            />
-                            <span>Passed</span>
-                        </label>
+                        <label>Configuration</label>
+                        <textarea
+                            value={newActivity.configuration}
+                            onChange={e => setNewActivity({ ...newActivity, configuration: e.target.value })}
+                            placeholder="Hardware/Software configuration..."
+                            rows={2}
+                        />
                     </div>
 
                     <button type="submit" className="submit-btn">
@@ -224,26 +290,86 @@ function VerificationView() {
                                 <span className="id-badge">{activity.id.substring(0, 6)}</span>
                                 <span className={`method-badge ${activity.method}`}>{activity.method}</span>
                                 {activity.category && <span className="category-badge">{activity.category}</span>}
-                                <span className={`status-badge ${activity.passed ? 'passed' : 'pending'}`}>
-                                    {activity.passed ? 'Passed' : 'Pending'}
+                                <span className={`status-badge ${getLatestVerdict(activity.id).toLowerCase()}`}>
+                                    {getLatestVerdict(activity.id)}
                                 </span>
                             </div>
                             <button className="icon-btn edit-icon" onClick={() => handleEdit(activity)} title="Edit">✎</button>
                         </div>
                         <h3>{activity.title}</h3>
                         <p>{activity.description}</p>
-                        {activity.procedure && (
-                            <div className="activity-section">
-                                <strong>Procedure:</strong>
-                                <p>{activity.procedure}</p>
-                            </div>
-                        )}
-                        {activity.setup && (
-                            <div className="activity-section">
-                                <strong>Setup:</strong>
-                                <p>{activity.setup}</p>
-                            </div>
-                        )}
+
+                        <div className="activity-details-grid">
+                            {activity.procedure && (
+                                <div className="activity-section">
+                                    <strong>Procedure:</strong>
+                                    <p>{activity.procedure}</p>
+                                </div>
+                            )}
+                            {activity.setup && (
+                                <div className="activity-section">
+                                    <strong>Setup:</strong>
+                                    <p>{activity.setup}</p>
+                                </div>
+                            )}
+                            {activity.configuration && (
+                                <div className="activity-section">
+                                    <strong>Configuration:</strong>
+                                    <p>{activity.configuration}</p>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="traceability-container">
+                            <TraceabilitySection
+                                projectName={projectName}
+                                sourceId={activity.id}
+                                artifacts={artifacts}
+                                traces={traces}
+                                onTraceAdded={fetchArtifacts}
+                                linkTypes={['verifies']}
+                                targetTypes={['requirement']}
+                            />
+                        </div>
+
+                        <div className="execution-history">
+                            <h4>Execution History</h4>
+                            <ul className="results-list">
+                                {getResultsForActivity(activity.id).map(res => (
+                                    <li key={res.id} className={`result-item ${res.verdict.toLowerCase()}`}>
+                                        <strong>{res.verdict}</strong> - {res.evidence}
+                                        <span className="meta">by {res.executed_by}</span>
+                                    </li>
+                                ))}
+                            </ul>
+
+                            {showResultForm === activity.id ? (
+                                <div className="result-form">
+                                    <h5>Add Result</h5>
+                                    <select
+                                        value={newResult.verdict}
+                                        onChange={e => setNewResult({ ...newResult, verdict: e.target.value })}
+                                    >
+                                        <option value="Pass">Pass</option>
+                                        <option value="Fail">Fail</option>
+                                        <option value="Inconclusive">Inconclusive</option>
+                                    </select>
+                                    <input
+                                        placeholder="Evidence / Notes"
+                                        value={newResult.evidence}
+                                        onChange={e => setNewResult({ ...newResult, evidence: e.target.value })}
+                                    />
+                                    <div className="form-actions">
+                                        <button onClick={() => handleSaveResult(activity.id)} className="save-btn small">Save</button>
+                                        <button onClick={() => setShowResultForm(null)} className="cancel-btn small">Cancel</button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <button className="add-result-btn" onClick={() => setShowResultForm(activity.id)}>
+                                    + Run Activity
+                                </button>
+                            )}
+                        </div>
                     </div>
                 ))}
             </div>
