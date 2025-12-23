@@ -1,6 +1,7 @@
 .dashboard-container {
     display: flex;
-    height: 100%;
+    height: 100vh;
+    overflow: hidden;
 }
 
 .dashboard-sidebar {
@@ -10,6 +11,7 @@
     padding: 20px;
     display: flex;
     flex-direction: column;
+    overflow-y: auto;
 }
 
 .dashboard-sidebar h2,
@@ -18,6 +20,7 @@
     margin-bottom: 20px;
     color: #333;
     text-align: left;
+    margin-top: 0;
 }
 
 .dashboard-nav {
@@ -26,21 +29,22 @@
     gap: 5px;
 }
 
-.dashboard-nav a {
+.dashboard-nav a:not(.nav-tree-link) {
     padding: 10px;
     text-decoration: none;
     color: #555;
     border-radius: 4px;
     transition: background-color 0.2s;
     text-align: left;
+    display: block;
 }
 
-.dashboard-nav a:hover {
+.dashboard-nav a:not(.nav-tree-link):hover {
     background-color: #f0f2f5;
     color: #333;
 }
 
-.dashboard-nav a.active {
+.dashboard-nav a.active:not(.nav-tree-link) {
     background-color: #e6f0ff;
     color: #0056b3;
     font-weight: 500;
@@ -59,6 +63,7 @@
     border-radius: 4px;
     transition: background-color 0.2s;
     cursor: pointer;
+    user-select: none;
 }
 
 .nav-tree-parent:hover {
@@ -96,17 +101,28 @@
     color: inherit;
 }
 
-.nav-tree-children {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-left: 12px;
-    padding-left: 16px;
-    border-left: 2px solid #e1e4e8;
-    margin-top: 2px;
+/* Tree Structure */
+.nav-tree-root,
+.nav-tree-group {
+    list-style-type: none;
+    padding-left: 0;
+    margin: 0;
 }
 
-.nav-tree-child {
+/* Identation for both root items (under "Requirements") and nested groups */
+.nav-tree-root,
+.nav-tree-group {
+    margin-left: 30px;
+}
+
+.nav-tree-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+
+.nav-tree-link {
+    display: block;
     padding: 8px 10px;
     text-decoration: none;
     color: #555;
@@ -114,47 +130,68 @@
     transition: background-color 0.2s;
     font-size: 0.95rem;
     text-align: left;
-    display: flex;
-    /* alignment */
-    align-items: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    position: relative;
+    z-index: 2;
+    /* Ensure link is above lines */
 }
 
-.group-level-indicator {
-    display: inline-block;
-    width: 20px;
-    height: 20px;
-    line-height: 20px;
-    text-align: center;
-    border-radius: 50%;
-    background-color: #e9ecef;
-    color: #6c757d;
-    font-size: 0.75rem;
-    margin-right: 8px;
-    font-weight: bold;
-    flex-shrink: 0;
-}
-
-.nav-tree-child:hover .group-level-indicator,
-.nav-tree-child.active .group-level-indicator {
-    background-color: #007bff;
-    color: white;
-}
-
-.nav-tree-child:hover {
+.nav-tree-link:hover {
     background-color: #f0f2f5;
     color: #333;
 }
 
-.nav-tree-child.active {
+.nav-tree-link.active {
     background-color: #e6f0ff;
     color: #0056b3;
     font-weight: 500;
 }
 
+/* Tree Lines using Pseudo-elements */
+
+/* Vertical connection line for children */
+/* Apply to items inside a group AND root items */
+.nav-tree-group .nav-tree-item::before,
+.nav-tree-root .nav-tree-item::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -12px;
+    /* Position to the left of the item */
+    border-left: 1px solid #d0d7de;
+    height: 100%;
+    z-index: 1;
+}
+
+/* Horizontal connection line for children */
+/* Apply to items inside a group AND root items */
+.nav-tree-group .nav-tree-item::after,
+.nav-tree-root .nav-tree-item::after {
+    content: "";
+    position: absolute;
+    top: 18px;
+    /* Approximate vertical center of the link (assuming ~36px height) */
+    left: -12px;
+    width: 12px;
+    border-top: 1px solid #d0d7de;
+    z-index: 1;
+}
+
+/* Fix vertical line for the last child in a group/root */
+/* It should stop at the horizontal intersection */
+.nav-tree-group .nav-tree-item:last-child::before,
+.nav-tree-root .nav-tree-item:last-child::before {
+    height: 19px;
+    /* Stop just after the horizontal line */
+}
+
 .dashboard-content {
     flex: 1;
     padding: 10px 30px 30px 30px;
-    overflow: auto;
+    overflow-y: auto;
+    background-color: #f9fafb;
 }
 
 .overview-panel {

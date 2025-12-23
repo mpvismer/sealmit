@@ -34,26 +34,37 @@ The SEALMit frontend is a modern **React 19** single-page application (SPA) buil
 ```
 frontend/
 ├── src/
+│   ├── core/                # App root, styles, router
+│   │   ├── App.jsx          # Root component with routing
+│   │   ├── App.css          # Global app styles
+│   │   └── index.css        # Global CSS and design system
 │   ├── components/          # Reusable components
-│   │   ├── Layout.jsx       # Main layout wrapper
-│   │   ├── Layout.css
-│   │   ├── Assistant.jsx    # AI assistant chat
-│   │   └── Assistant.css
+│   │   ├── layout/          # Layout components
+│   │   │   ├── Layout.jsx   # Main layout wrapper
+│   │   │   └── Layout.css
+│   │   └── ai/              # AI assistant components
+│   │       ├── Assistant.jsx # AI assistant chat
+│   │       └── Assistant.css
 │   ├── pages/               # Page components
-│   │   ├── ProjectList.jsx  # Project listing and creation
-│   │   ├── ProjectList.css
-│   │   ├── ProjectDashboard.jsx  # Project overview
-│   │   ├── ProjectDashboard.css
-│   │   ├── RequirementsView.jsx  # Requirements management
-│   │   ├── RequirementsView.css
-│   │   ├── RiskView.jsx     # Risk management
-│   │   ├── RiskView.css
-│   │   ├── VerificationView.jsx  # Verification activities
-│   │   └── VerificationView.css
-│   ├── App.jsx              # Root component with routing
-│   ├── App.css              # Global app styles
-│   ├── main.jsx             # Application entry point
-│   └── index.css            # Global CSS and design system
+│   │   ├── dashboard/       # Dashboard & project list
+│   │   │   ├── ProjectList.jsx
+│   │   │   ├── ProjectList.css
+│   │   │   ├── ProjectDashboard.jsx
+│   │   │   └── ProjectDashboard.css
+│   │   ├── requirements/    # Requirements management
+│   │   │   ├── RequirementsView.jsx
+│   │   │   └── RequirementsView.css
+│   │   ├── risks/           # Risk management
+│   │   │   ├── RiskView.jsx
+│   │   │   └── RiskView.css
+│   │   ├── verification/    # Verification activities
+│   │   │   ├── VerificationView.jsx
+│   │   │   └── VerificationView.css
+│   │   └── settings/        # Project settings
+│   │       ├── ProjectSettings.jsx
+│   │       └── ProjectSettings.css
+│   ├── tests/               # Integration tests
+│   └── main.jsx             # Application entry point
 ├── public/                  # Static assets
 ├── dist/                    # Production build output
 ├── package.json             # Dependencies and scripts
@@ -64,17 +75,18 @@ frontend/
 ### 3.2 Component Hierarchy
 
 ```
-App (Router)
-└── Layout
+App (Router - src/core/App.jsx)
+└── Layout (src/components/layout/Layout.jsx)
     ├── Header
     │   └── Logo (Link to /)
     ├── Main Content (Outlet)
-    │   ├── ProjectList (/)
-    │   └── ProjectDashboard (/project/:projectName/*)
-    │       ├── RequirementsView
-    │       ├── RiskView
-    │       └── VerificationView
-    └── Assistant (Floating)
+    │   ├── ProjectList (/, src/pages/dashboard/ProjectList.jsx)
+    │   └── ProjectDashboard (/project/:projectName/*, src/pages/dashboard/ProjectDashboard.jsx)
+    │       ├── RequirementsView (src/pages/requirements/RequirementsView.jsx)
+    │       ├── RiskView (src/pages/risks/RiskView.jsx)
+    │       ├── VerificationView (src/pages/verification/VerificationView.jsx)
+    │       └── ProjectSettings (src/pages/settings/ProjectSettings.jsx)
+    └── Assistant (Floating, src/components/ai/Assistant.jsx)
 ```
 
 ---
@@ -83,7 +95,7 @@ App (Router)
 
 ### 4.1 Route Configuration
 
-**File**: `App.jsx`
+**File**: `src/core/App.jsx`
 
 ```jsx
 <Router>
@@ -111,7 +123,7 @@ App (Router)
 
 ### 5.1 Layout Component
 
-**File**: `components/Layout.jsx`
+**File**: `src/components/layout/Layout.jsx`
 
 **Purpose**: Application shell providing maximum screen space by removing the fixed header and replacing it with floating interface elements.
 
@@ -147,7 +159,7 @@ function Layout() {
 
 ### 5.2 ProjectList Component
 
-**File**: `pages/ProjectList.jsx`
+**File**: `src/pages/dashboard/ProjectList.jsx`
 
 **Purpose**: Display all projects and provide project creation form.
 
@@ -200,7 +212,7 @@ const handleCreateProject = async (e) => {
 
 ### 5.3 ProjectDashboard Component
 
-**File**: `pages/ProjectDashboard.jsx`
+**File**: `src/pages/dashboard/ProjectDashboard.jsx`
 
 **Purpose**: Project overview with sidebar navigation including expandable requirements tree.
 
@@ -223,7 +235,7 @@ useEffect(() => {
 
 **Sidebar Navigation**:
 - **Overview**: Link to project root
-- **Requirements Tree**: Expandable section listing all requirement levels
+- **Requirements Tree**: Expandable section listing all requirement groupings
 - **Risk Management**: Link to Risk view
 - **Verification**: Link to Verification view
 - **Settings**: Link to Project Settings
@@ -248,20 +260,40 @@ useEffect(() => {
 
 ### 5.4 RequirementsView Component
 
-**File**: `pages/RequirementsView.jsx`
+**File**: `src/pages/requirements/RequirementsView.jsx`
 
-**Purpose**: Display and manage requirements for a specific level.
+**Purpose**: Displays and manages requirements for a specific level, organizing them into a hierarchical tree.
 
-**State**:
-```jsx
-const [artifacts, setArtifacts] = useState({});
-const [loading, setLoading] = useState(true);
-// ... form states
-```
+**Components**:
+- `RequirementFormModal`: Centralized modal for creation and editing.
+- `RequirementTreeNode`: Recursive component for rendering the tree.
 
-**Level Handling**:
-- Retrieves `levelName` from URL using `useParams()`
-- Filters requirements based on the selected level
+**Logic**:
+- Fetches project data and settings from the backend.
+- Filters artifacts by level and builds a visual tree based on `parent_ids`.
+- Manages selected requirement state and modal visibility.
+
+**Styling**: Uses `RequirementsView.css` for tree layout and node styling.
+
+---
+
+### 5.5 RequirementFormModal Component
+
+**File**: `src/pages/requirements/RequirementFormModal.jsx`
+
+**Purpose**: A unified modal dialog for creating and editing requirements across all levels.
+
+**Features**:
+- **Unsaved Changes Protection**: Uses `useBlocker` and `beforeunload` events to prevent data loss.
+- **Collapsible Notes**: Features a "(+ Add Notes)" button to reveal a textarea for the `description` attribute, keeping the UI clean.
+- **Dynamic Hierarchy**: Filters parent selection dropdown based on the project's requirement level configuration.
+- **Parent Selection**: Uses a **searchable popup menu** triggered by an "Add" button, allowing users to filter and select parents from a large list. Selected parents are displayed as styled chips.
+- **Field Order**: Optimized for workflow (Title, Level/Category, Parents, Justification, and finally Notes).
+
+**Logic**:
+- Validates parent relationships based on project settings (e.g., single parent enforcement).
+- Detects "dirty" state by comparing current input against initial artifact values.
+- Communicates with `RequirementsView` via `onSave` and `onCancel` callbacks.
 
 **Key Features**:
 - **Tree View**: Hierarchical display of requirements
@@ -278,9 +310,9 @@ const [loading, setLoading] = useState(true);
 
 ---
 
-### 5.5 RiskView Component
+### 5.6 RiskView Component
 
-**File**: `pages/RiskView.jsx`
+**File**: `src/pages/risks/RiskView.jsx`
 
 **Purpose**: Display and manage risk hazards and causes.
 
@@ -318,9 +350,9 @@ useEffect(() => {
 
 ---
 
-### 5.6 VerificationView Component
+### 5.7 VerificationView Component
 
-**File**: `pages/VerificationView.jsx`
+**File**: `src/pages/verification/VerificationView.jsx`
 
 **Purpose**: Display and manage verification activities.
 
@@ -360,9 +392,9 @@ useEffect(() => {
 
 ---
 
-### 5.7 Assistant Component
+### 5.8 Assistant Component
 
-**File**: `components/Assistant.jsx`
+**File**: `src/components/ai/Assistant.jsx`
 
 **Purpose**: Floating AI chat interface for user assistance.
 

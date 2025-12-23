@@ -61,6 +61,7 @@
     color: #666;
     margin-bottom: 20px;
     font-style: italic;
+    text-align: left;
 }
 
 /* Setting Cards */
@@ -87,6 +88,7 @@
     font-size: 0.9rem;
     line-height: 1.5;
     max-width: 600px;
+    text-align: left;
 }
 
 /* Toggle Switch */
@@ -159,6 +161,8 @@ input:checked+.slider:before {
     padding: 16px;
     position: relative;
     transition: box-shadow 0.2s;
+    /* Important for DnD to prevent text selection while dragging */
+    touch-action: none;
 }
 
 .level-item:hover {
@@ -168,21 +172,21 @@ input:checked+.slider:before {
 .level-header {
     display: flex;
     justify-content: space-between;
+    /* Space between handle and delete btn */
     align-items: center;
     margin-bottom: 12px;
 }
 
-.level-number {
-    background: #e9ecef;
-    color: #495057;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.8rem;
-    font-weight: bold;
+.drag-handle {
+    cursor: grab;
+    padding: 4px 8px;
+    color: #adb5bd;
+    font-size: 1.2rem;
+    user-select: none;
+}
+
+.drag-handle:active {
+    cursor: grabbing;
 }
 
 .remove-level-btn {
@@ -200,37 +204,13 @@ input:checked+.slider:before {
     opacity: 1;
 }
 
-.level-fields {
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-    gap: 16px;
-}
-
-.form-group {
+.requirement-level-fields {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    gap: 16px;
+    align-items: flex-end;
 }
 
-.form-group label {
-    font-size: 0.85rem;
-    color: #666;
-    font-weight: 500;
-}
-
-.form-group input {
-    padding: 8px 12px;
-    border: 1px solid #ced4da;
-    border-radius: 4px;
-    font-size: 0.95rem;
-}
-
-.form-group input:focus {
-    border-color: #80bdff;
-    outline: 0;
-    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, .25);
-}
-
+/* Add Level Button */
 .add-level-btn {
     margin-top: 20px;
     width: 100%;

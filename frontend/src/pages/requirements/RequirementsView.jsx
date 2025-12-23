@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import './RequirementsView.css';
+import RequirementFormModal from './RequirementFormModal';
 
 function RequirementsView() {
     const { projectName, levelName } = useParams();
@@ -18,14 +19,7 @@ function RequirementsView() {
     const [config, setConfig] = useState(null);
     const [selectedRequirement, setSelectedRequirement] = useState(null);
 
-    const [newReq, setNewReq] = useState({
-        title: '',
-        description: '',
-        grouping_id: '',
-        parent_ids: [],
-        justification: '',
-        category: ''
-    });
+
 
     const fetchData = async () => {
         try {
@@ -42,22 +36,41 @@ function RequirementsView() {
             setConfig(projectData.config);
 
             // Extract levels/groupings
-            const rawGroupings = projectData.config.groupings || projectData.config.levels || [];
-            const normalizedLevels = rawGroupings.map((l, idx) => {
+            const rawLevels = projectData.config.levels || projectData.config.groupings || [];
+
+            // Normalize and compute depth
+            // First pass: normalize structure
+            let normalizedLevels = rawLevels.map((l, idx) => {
                 if (typeof l === 'string') {
-                    return { name: l, description: '', id: l, level: idx + 1 };
+                    return { name: l, description: '', id: `lvl_${idx}`, parent_id: idx > 0 ? `lvl_${idx - 1}` : null };
                 }
-                return { ...l, level: l.level || (idx + 1) };
+                return { ...l, parent_id: l.parent_id !== undefined ? l.parent_id : null };
             });
-            // Sort by level
-            normalizedLevels.sort((a, b) => a.level - b.level);
+
+            // Compute depth
+            const getDepth = (lvl, all, visited = new Set()) => {
+                if (!lvl.parent_id) return 1;
+                if (visited.has(lvl.id)) return 999; // Cycle
+                visited.add(lvl.id);
+                const parent = all.find(p => p.id === lvl.parent_id);
+                return parent ? 1 + getDepth(parent, all, visited) : 1;
+            };
+
+            normalizedLevels = normalizedLevels.map(l => ({
+                ...l,
+                depth: getDepth(l, normalizedLevels)
+            }));
+
+            // Sort by depth
+            normalizedLevels.sort((a, b) => a.depth - b.depth);
 
             setLevels(normalizedLevels);
 
             // Set default level if not set
-            if (!newReq.grouping_id && normalizedLevels.length > 0) {
-                setNewReq(prev => ({ ...prev, grouping_id: normalizedLevels[0].id }));
-            }
+            // if (!newReq.grouping_id && normalizedLevels.length > 0) {
+            //     setNewReq(prev => ({ ...prev, grouping_id: normalizedLevels[0].id }));
+            // }
+
 
             if (settingsRes.ok) {
                 const settingsData = await settingsRes.json();
@@ -74,8 +87,8 @@ function RequirementsView() {
     const validateRequirement = (req, currentLevels, allReqs) => {
         if (!req.grouping_id) return { valid: false, message: 'Level is required' };
 
-        const levelIndex = currentLevels.findIndex(l => l.id === req.grouping_id);
-        if (levelIndex === -1) return { valid: false, message: 'Invalid level' };
+        const currentLevel = currentLevels.find(l => l.id === req.grouping_id);
+        if (!currentLevel) return { valid: false, message: 'Invalid level' };
 
         // 1. Single Parent Rule
         if (settings.enforce_single_parent && req.parent_ids && req.parent_ids.length > 1) {
@@ -83,20 +96,34 @@ function RequirementsView() {
         }
 
         // 2. Orphan Rule & Hierarchy Rule
-        if (levelIndex > 0) {
+        // Only if not top level (depth > 1 or has parent_id)
+        if (currentLevel.parent_id) {
             // Should have a parent
             if (!req.parent_ids || req.parent_ids.length === 0) {
                 if (settings.prevent_orphans_at_lower_levels) {
                     return { valid: false, message: 'Orphan requirement (missing parent)' };
                 }
             } else {
-                // Check if parents are from the correct level (immediate upper level)
-                const parentLevelName = currentLevels[levelIndex - 1].name;
-                // We need to look up parent objects. 'allReqs' is the artifacts map.
-                for (const pid of req.parent_ids) {
-                    const parent = allReqs[pid];
-                    if (parent && parent.level !== parentLevelName) {
-                        return { valid: false, message: `Invalid parent level. Expected parent from '${parentLevelName}'` };
+                // Check if parents are from the correct level (immediate parent level)
+                const parentLevel = currentLevels.find(l => l.id === currentLevel.parent_id);
+                if (parentLevel) {
+                    // We need to look up parent objects. 'allReqs' is the artifacts map.
+                    for (const pid of req.parent_ids) {
+                        const parent = allReqs[pid];
+                        // Parent must be in the parentLevel
+                        // Check parent's level name or grouping_id
+                        // Existing artifacts might store 'level' name (legacy) or 'grouping_id'
+                        // We need to match parent's level to parentLevel
+                        let parentLevelId = parent.grouping_id;
+                        if (!parentLevelId && parent.level) {
+                            // Map legacy string level name to id
+                            const mapped = currentLevels.find(l => l.name === parent.level);
+                            if (mapped) parentLevelId = mapped.id;
+                        }
+
+                        if (parentLevelId !== parentLevel.id) {
+                            return { valid: false, message: `Invalid parent level. Expected parent from '${parentLevel.name}'` };
+                        }
                     }
                 }
             }
@@ -109,31 +136,38 @@ function RequirementsView() {
         fetchData();
     }, [projectName, levelName]);
 
-    const handleSave = async (e) => {
-        e.preventDefault();
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape' && !showAddForm) {
+                setSelectedRequirement(null);
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [showAddForm]);
+
+    const handleSave = async (reqToSave) => {
         setError(null);
         setValidationError(null);
 
-        // Run validation
-        const validation = validateRequirement({
-            ...newReq,
-            parent_ids: newReq.parent_ids
-        }, levels, artifacts);
+        // Validation is now handled inside Modal or passed back, but server validation still matters
+        // Actually, validation logic is in Modal now? Or we should reuse validateRequirement?
 
+        // Let's run validation here too to be safe/consistent if modal calls this
+        const validation = validateRequirement(reqToSave, levels, artifacts);
         if (!validation.valid) {
-            setValidationError(validation.message);
-            return;
+            return { success: false, message: validation.message };
         }
-
 
         const payload = {
             type: 'requirement',
-            title: newReq.title,
-            description: newReq.description,
-            justification: newReq.justification,
-            grouping_id: newReq.grouping_id,
-            parent_ids: newReq.parent_ids,
-            category: newReq.category
+            title: reqToSave.title,
+            description: reqToSave.description,
+            justification: reqToSave.justification,
+            grouping_id: reqToSave.grouping_id,
+            parent_ids: reqToSave.parent_ids,
+            category: reqToSave.category
         };
 
         try {
@@ -152,70 +186,34 @@ function RequirementsView() {
             if (res.ok) {
                 setShowAddForm(false);
                 setEditingId(null);
-                setNewReq({
-                    title: '',
-                    description: '',
-                    justification: '',
-                    grouping_id: levels[0]?.id || '',
-                    parent_ids: [],
-                    category: ''
-                });
                 fetchData(); // Refresh list
+                return { success: true };
             } else {
                 const data = await res.json();
                 setError(data.detail || 'Failed to save requirement');
+                return { success: false, message: data.detail || 'Failed to save requirement' };
             }
         } catch (err) {
             console.error('Error saving requirement:', err);
             setError('Failed to save requirement');
+            return { success: false, message: 'Failed to save requirement' };
         }
     };
 
     const handleEdit = (req) => {
         // Find grouping_id from existing req, or map from level name if legacy
-        let gid = req.grouping_id;
-        if (!gid && req.level) {
-            const found = levels.find(l => l.name === req.level);
-            if (found) gid = found.id;
-        }
-
-        setNewReq({
-            title: req.title,
-            description: req.description || '',
-            justification: req.justification || '',
-            grouping_id: gid || levels[0]?.id || '',
-            parent_ids: req.parent_ids || (req.parent_id ? [req.parent_id] : []),
-            category: req.category || ''
-        });
         setEditingId(req.id);
         setShowAddForm(true);
     };
-
 
     const handleCancel = () => {
         setShowAddForm(false);
         setEditingId(null);
         setValidationError(null);
-        setNewReq({
-            title: '',
-            description: '',
-            justification: '',
-            grouping_id: levels[0]?.id || '',
-            parent_ids: [],
-            category: ''
-        });
     };
 
-    const handleParentChange = (e) => {
-        const selectedOptions = Array.from(e.target.selectedOptions, option => option.value);
 
-        if (settings.enforce_single_parent && selectedOptions.length > 1) {
-            // If single parent enforced, only keep the last selected
-            setNewReq({ ...newReq, parent_ids: [selectedOptions[selectedOptions.length - 1]] });
-        } else {
-            setNewReq({ ...newReq, parent_ids: selectedOptions });
-        }
-    };
+
 
     const handleDelete = async (id) => {
         if (!window.confirm('Are you sure you want to delete this requirement? This action cannot be undone.')) {
@@ -240,9 +238,18 @@ function RequirementsView() {
     };
 
     const requirements = Object.values(artifacts).filter(a => a.type === 'requirement');
-    const requirementsByLevel = levelName
-        ? requirements.filter(r => r.level === decodeURIComponent(levelName))
-        : requirements;
+    let requirementsToDisplay = requirements;
+
+    // Filter by level if levelName is selected
+    const currentLevel = levels.find(l => l.name === decodeURIComponent(levelName || ''));
+    if (levelName) {
+        // Map legacy string level checks too
+        requirementsToDisplay = requirements.filter(r => {
+            if (r.grouping_id === currentLevel?.id) return true;
+            if (!r.grouping_id && r.level === levelName) return true;
+            return false;
+        });
+    }
 
     // Build tree structure for selected level
     // Modified to include items with parents NOT in the current list as roots
@@ -261,11 +268,10 @@ function RequirementsView() {
         return { roots: rootReqs, getChildren: buildChildren };
     };
 
-    const { roots, getChildren } = buildTree(requirementsByLevel);
+    const { roots, getChildren } = buildTree(requirementsToDisplay);
 
     if (loading) return <div>Loading requirements...</div>;
 
-    const currentLevel = levels.find(l => l.name === decodeURIComponent(levelName || ''));
 
     return (
         <div className="requirements-view">
@@ -285,112 +291,18 @@ function RequirementsView() {
                 {error && <div className="error-message">{error}</div>}
 
                 {showAddForm && (
-                    <form onSubmit={handleSave} className="add-form">
-                        <h3>{editingId ? 'Edit Requirement' : 'New Requirement'}</h3>
-                        {validationError && <div className="validation-error">{validationError}</div>}
-                        <div className="form-group">
-                            <label>Title</label>
-                            <input
-                                type="text"
-                                value={newReq.title}
-                                onChange={e => setNewReq({ ...newReq, title: e.target.value })}
-                                required
-                            />
-                        </div>
 
-                        <div className="form-row">
-                            <div className="form-group">
-                                <label>Level</label>
-                                <select
-                                    value={newReq.grouping_id}
-                                    onChange={e => setNewReq({ ...newReq, grouping_id: e.target.value })}
-                                >
-                                    {levels.map(level => (
-                                        <option key={level.id} value={level.id}>{level.name}</option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div className="form-group">
-                                <label>Category</label>
-                                <select
-                                    value={newReq.category}
-                                    onChange={e => setNewReq({ ...newReq, category: e.target.value })}
-                                >
-                                    <option value="">Select Category...</option>
-                                    {(() => {
-                                        const currentLevel = levels.find(l => l.id === newReq.grouping_id);
-                                        const levelId = currentLevel?.id || newReq.grouping_id;
-                                        const cats = config?.categories?.[`requirement_${levelId}`] || [];
-                                        return cats.map(cat => (
-                                            <option key={cat} value={cat}>{cat}</option>
-                                        ));
-                                    })()}
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className="form-group">
-                            <label>
-                                Parent Requirement(s)
-                                {settings.enforce_single_parent && <span className="hint"> (Single parent only)</span>}
-                            </label>
-                            <select
-                                multiple={!settings.enforce_single_parent}
-                                value={settings.enforce_single_parent ? (newReq.parent_ids[0] || '') : newReq.parent_ids}
-                                onChange={handleParentChange}
-                                className="parent-select"
-                                size={5}
-                            >
-                                {!settings.enforce_single_parent && <option value="">None (Hold Ctrl/Cmd to select multiple)</option>}
-                                {settings.enforce_single_parent && <option value="">None</option>}
-                                {settings.enforce_single_parent && <option value="">None</option>}
-                                {(() => {
-                                    // Filter parents to only show valid levels (immediate upper level)
-                                    const currentLevelIndex = levels.findIndex(l => l.id === newReq.grouping_id);
-                                    let validParentLevelName = null;
-                                    if (currentLevelIndex > 0) {
-                                        validParentLevelName = levels[currentLevelIndex - 1].name;
-                                    }
-
-                                    return requirements
-                                        .filter(r => r.id !== editingId)
-                                        .filter(r => !validParentLevelName || r.level === validParentLevelName)
-                                        .map(r => (
-                                            <option key={r.id} value={r.id}>{r.level}: {r.title}</option>
-                                        ));
-                                })()}
-                            </select>
-                        </div>
-
-                        <div className="form-group">
-                            <label>Description</label>
-                            <textarea
-                                value={newReq.description}
-                                onChange={e => setNewReq({ ...newReq, description: e.target.value })}
-                                rows={3}
-                            />
-                        </div>
-
-                        <div className="form-group">
-                            <label>Justification</label>
-                            <textarea
-                                value={newReq.justification}
-                                onChange={e => setNewReq({ ...newReq, justification: e.target.value })}
-                                placeholder="Rationale for this requirement..."
-                                rows={2}
-                            />
-                        </div>
-
-                        <div className="form-actions">
-                            <button type="submit" className="submit-btn">
-                                {editingId ? 'Update Requirement' : 'Save Requirement'}
-                            </button>
-                            <button type="button" className="cancel-btn" onClick={handleCancel}>
-                                Cancel
-                            </button>
-                        </div>
-                    </form>
+                    <RequirementFormModal
+                        editingReq={editingId ? artifacts[editingId] : null}
+                        levels={levels}
+                        artifacts={artifacts}
+                        settings={settings}
+                        levelName={levelName ? decodeURIComponent(levelName) : null}
+                        config={config}
+                        requirements={requirements}
+                        onSave={handleSave}
+                        onCancel={handleCancel}
+                    />
                 )}
 
                 <div className="tree-view">
@@ -429,53 +341,14 @@ function RequirementTreeNode({ requirement, getChildren, artifacts, levels, sett
     return (
         <div className="tree-node" style={{ marginLeft: `${depth * 20}px` }}>
             <div className={`node-content ${selected ? 'selected' : ''}`}>
-                <div className="node-header" onClick={() => onSelect(requirement)}>
-                    {hasChildren && (
-                        <button
-                            className="expand-btn"
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setExpanded(!expanded);
-                            }}
-                        >
-                            {expanded ? '▼' : '▶'}
-                        </button>
-                    )}
-                    {!hasChildren && <span className="expand-placeholder"></span>}
-
-                    <div className="node-info">
-                        <div className="node-title-row">
-                            <span className="node-id">{requirement.id.substring(0, 8)}</span>
-                            {requirement.category && (
-                                <span className="node-category">{requirement.category}</span>
-                            )}
-                            <span className="node-title">{requirement.title}</span>
-                            {!validation.valid && (
-                                <span className="warning-icon" title={validation.message}>⚠️</span>
-                            )}
-                        </div>
-                        {selected && (
-                            <div className="node-details">
-                                <p className="node-description">{requirement.description}</p>
-                                {requirement.justification && (
-                                    <p className="node-justification">
-                                        <strong>Justification:</strong> {requirement.justification}
-                                    </p>
-                                )}
-                                {requirement.parent_ids && requirement.parent_ids.length > 0 && (
-                                    <div className="node-parents">
-                                        <strong>Parents:</strong>
-                                        {requirement.parent_ids.map(pid => (
-                                            <span key={pid} className="parent-tag">
-                                                {artifacts[pid]?.title || pid.substring(0, 8)}
-                                            </span>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-
+                <div
+                    className="node-header"
+                    onClick={() => onSelect(selected ? null : requirement)}
+                    onDoubleClick={(e) => {
+                        e.stopPropagation();
+                        onEdit(requirement);
+                    }}
+                >
                     <div className="node-actions">
                         <button
                             className="edit-btn-inline"
@@ -497,6 +370,51 @@ function RequirementTreeNode({ requirement, getChildren, artifacts, levels, sett
                         >
                             🗑️
                         </button>
+                    </div>
+
+                    {hasChildren && (
+                        <button
+                            className="expand-btn"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setExpanded(!expanded);
+                            }}
+                        >
+                            {expanded ? '▼' : '▶'}
+                        </button>
+                    )}
+
+                    <div className="node-info">
+                        <div className="node-title-row">
+                            <span className="node-id">{requirement.id.substring(0, 8)}</span>
+                            {requirement.category && (
+                                <span className="node-category">{requirement.category}</span>
+                            )}
+                            <span className="node-title">{requirement.title}</span>
+                            {!validation.valid && (
+                                <span className="warning-icon" title={validation.message}>⚠️</span>
+                            )}
+                        </div>
+                        {selected && (
+                            <div className="node-details">
+
+                                {requirement.justification && (
+                                    <p className="node-justification">
+                                        <strong>Justification:</strong> {requirement.justification}
+                                    </p>
+                                )}
+                                {requirement.parent_ids && requirement.parent_ids.length > 0 && (
+                                    <div className="node-parents">
+                                        <strong>Parents:</strong>
+                                        {requirement.parent_ids.map(pid => (
+                                            <span key={pid} className="parent-tag">
+                                                {artifacts[pid]?.title || pid.substring(0, 8)}
+                                            </span>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>

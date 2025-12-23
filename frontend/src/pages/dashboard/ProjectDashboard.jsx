@@ -2,10 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Routes, Route, Link, useLocation } from 'react-router-dom';
 import './ProjectDashboard.css';
 
-import RequirementsView from './RequirementsView';
-import RiskView from './RiskView';
-import VerificationView from './VerificationView';
-import ProjectSettings from './ProjectSettings';
+import RequirementsView from '../requirements/RequirementsView';
+import RiskView from '../risks/RiskView';
+import VerificationView from '../verification/VerificationView';
+import ProjectSettings from '../settings/ProjectSettings';
 
 function ProjectDashboard() {
     const { projectName } = useParams();
@@ -22,12 +22,66 @@ function ProjectDashboard() {
 
     if (!projectData) return <div>Loading...</div>;
 
-    // Normalize levels to ensure they have id, name, and description
-    const levels = projectData.config.levels.map(l =>
-        typeof l === 'string' ? { name: l, description: '', id: l } : l
-    );
+    // Normalize levels logic
+    const rawLevels = projectData.config.levels || projectData.config.groupings || [];
+    let normalizedLevels = rawLevels.map((l, idx) => {
+        if (typeof l === 'string') {
+            return { name: l, description: '', id: `lvl_${idx}`, parent_id: idx > 0 ? `lvl_${idx - 1}` : null };
+        }
+        return { ...l, parent_id: l.parent_id !== undefined ? l.parent_id : null };
+    });
 
-    // Check if we're on a requirements route
+    // Compute depth for indentation
+    const getDepth = (lvl, all, visited = new Set()) => {
+        if (!lvl.parent_id) return 1;
+        if (visited.has(lvl.id)) return 999;
+        visited.add(lvl.id);
+        const parent = all.find(p => p.id === lvl.parent_id);
+        return parent ? 1 + getDepth(parent, all, visited) : 1;
+    };
+
+    normalizedLevels = normalizedLevels.map(l => ({
+        ...l,
+        depth: getDepth(l, normalizedLevels)
+    }));
+
+    // Sort: topological-ish. Group by parent hierarchy? 
+    // Just sort by depth and then by name works for visual indentation if we render flat list with indentation
+    normalizedLevels.sort((a, b) => a.depth - b.depth);
+
+    // Build recursive tree for rendering
+    const buildLevelTree = (levels) => {
+        const roots = levels.filter(l => !l.parent_id || !levels.find(p => p.id === l.parent_id));
+        const getChildren = (parentId) => levels.filter(l => l.parent_id === parentId);
+        return { roots, getChildren };
+    };
+
+    const { roots, getChildren } = buildLevelTree(normalizedLevels);
+
+    // Recursive render helper
+    // Recursive render helper
+    const renderLevelNode = (level) => {
+        const children = getChildren(level.id);
+        const isActive = location.pathname.includes(`/requirements/${encodeURIComponent(level.name)}`);
+        const hasChildren = children.length > 0;
+
+        return (
+            <li key={level.id} className="nav-tree-item">
+                <Link
+                    to={`/project/${projectName}/requirements/${encodeURIComponent(level.name)}`}
+                    className={`nav-tree-link ${isActive ? 'active' : ''}`}
+                >
+                    {level.name}
+                </Link>
+                {hasChildren && (
+                    <ul className="nav-tree-group">
+                        {children.map(child => renderLevelNode(child))}
+                    </ul>
+                )}
+            </li>
+        );
+    };
+
     const isRequirementsActive = location.pathname.includes('requirements');
 
     return (
@@ -50,41 +104,9 @@ function ProjectDashboard() {
                             <span className="nav-tree-label">Requirements</span>
                         </div>
                         {requirementsExpanded && (
-                            <div className="nav-tree-children">
-                                {/* Group groupings by level for nested display logic */}
-                                {(() => {
-                                    // Handle legacy 'levels' vs new 'groupings'
-                                    const groupings = projectData.config.groupings || projectData.config.levels.map((l, idx) => ({
-                                        name: typeof l === 'string' ? l : l.name,
-                                        level: idx + 1
-                                    }));
-
-                                    // Group by level
-                                    const byLevel = {};
-                                    let maxLevel = 0;
-                                    groupings.forEach(g => {
-                                        const lvl = g.level || 1;
-                                        if (!byLevel[lvl]) byLevel[lvl] = [];
-                                        byLevel[lvl].push(g);
-                                        if (lvl > maxLevel) maxLevel = lvl;
-                                    });
-
-                                    // Helper for recursive rendering if we had true parent-child config,
-                                    // but here 'level 2' is conceptually under 'level 1'.
-                                    // We will render them simply indented by level.
-
-                                    return groupings.sort((a, b) => (a.level || 0) - (b.level || 0)).map(group => (
-                                        <Link
-                                            key={group.name}
-                                            to={`/project/${projectName}/requirements/${encodeURIComponent(group.name)}`}
-                                            className={`nav-tree-child ${location.pathname.includes(`/requirements/${encodeURIComponent(group.name)}`) ? 'active' : ''}`}
-                                            style={{ paddingLeft: `${(group.level || 1) * 20}px` }}
-                                        >
-                                            <span className="group-level-indicator">{group.level}</span> {group.name}
-                                        </Link>
-                                    ));
-                                })()}
-                            </div>
+                            <ul className="nav-tree-root">
+                                {roots.map(root => renderLevelNode(root))}
+                            </ul>
                         )}
                     </div>
 

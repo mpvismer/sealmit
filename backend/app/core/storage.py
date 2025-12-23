@@ -3,7 +3,7 @@ import logging
 import git
 import xml.etree.ElementTree as ET
 from typing import Optional, Dict, List
-from .models import ProjectState, ProjectConfig, BaseArtifact, Trace, ArtifactType, Requirement, RiskHazard, RiskCause, VerificationActivity, VerificationMethod, RequirementGrouping, ProjectSettings
+from .models import ProjectState, ProjectConfig, BaseArtifact, Trace, ArtifactType, Requirement, RiskHazard, RiskCause, VerificationActivity, VerificationMethod, RequirementLevel, ProjectSettings
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -65,13 +65,15 @@ class GitStorage:
             config_root = ET.Element("ProjectConfig")
             ET.SubElement(config_root, "Name").text = state.config.name
             
-            # Save Groupings
-            groupings_elem = ET.SubElement(config_root, "Groupings")
-            for group in state.config.groupings:
-                group_elem = ET.SubElement(groupings_elem, "Grouping")
-                ET.SubElement(group_elem, "Name").text = group.name
-                ET.SubElement(group_elem, "Description").text = group.description
-                ET.SubElement(group_elem, "Level").text = str(group.level)
+            # Save Levels (formerly Groupings)
+            levels_elem = ET.SubElement(config_root, "Levels")
+            for lvl in state.config.levels:
+                lvl_elem = ET.SubElement(levels_elem, "Level")
+                ET.SubElement(lvl_elem, "ID").text = lvl.id
+                ET.SubElement(lvl_elem, "Name").text = lvl.name
+                ET.SubElement(lvl_elem, "Description").text = lvl.description
+                if lvl.parent_id:
+                    ET.SubElement(lvl_elem, "ParentID").text = lvl.parent_id
             
             # Save Settings
             settings_elem = ET.SubElement(config_root, "Settings")
@@ -124,9 +126,10 @@ class GitStorage:
             # Assuming overwrite for now, but really we should unlink old files if we knew what they were.
             # However, logic above iterates strictly over known keys.
             
-            for f in os.listdir(self.artifacts_path):
-                if f.endswith(".xml"):
-                    os.remove(os.path.join(self.artifacts_path, f))
+            if os.path.exists(self.artifacts_path):
+                for f in os.listdir(self.artifacts_path):
+                    if f.endswith(".xml"):
+                        os.remove(os.path.join(self.artifacts_path, f))
 
             for key, artifacts in grouped_artifacts.items():
                 self._save_artifact_group(key, artifacts, state.config.categories.get(key, []))
@@ -139,14 +142,17 @@ class GitStorage:
     def _get_artifact_group_key(self, artifact: BaseArtifact, level_map: Dict[str, str] = None) -> str:
         if isinstance(artifact, Requirement):
             # Currently artifact.level stores the NAME of the level/grouping
-            return f"requirement_{artifact.level}"
+            # or use grouping_id if level name is missing
+            if artifact.grouping_id and not artifact.level:
+                return f"requirement_{artifact.grouping_id}"
+            return f"requirement_{artifact.level}" if artifact.level else "requirement_undefined"
         return artifact.type.value
 
     def _get_group_filename(self, key: str) -> str:
         # Sanitize filename
         safe_key = "".join(c for c in key if c.isalnum() or c in ('_', '-'))
         if key.startswith("requirement_"):
-            # key is requirement_{name}
+            # key is requirement_{name} or requirement_{id}
             suffix = safe_key.replace('requirement_', '')
             return f"requirements_{suffix}.xml"
         elif key == "risk_hazard":
@@ -178,7 +184,11 @@ class GitStorage:
             
             # Type specific fields
             if isinstance(artifact, Requirement):
-                ET.SubElement(art_elem, "Level").text = artifact.level
+                if artifact.level:
+                    ET.SubElement(art_elem, "Level").text = artifact.level
+                if artifact.grouping_id:
+                    ET.SubElement(art_elem, "GroupingID").text = artifact.grouping_id
+                
                 if artifact.parent_ids:
                     parent_ids_elem = ET.SubElement(art_elem, "ParentIDs")
                     for parent_id in artifact.parent_ids:
@@ -225,43 +235,55 @@ class GitStorage:
             root = tree.getroot()
             name = root.find("Name").text
             
-            # Load groupings (with fallback to legacy Levels)
-            groupings = []
-            groupings_elem = root.find("Groupings")
-            legacy_levels_elem = root.find("Levels")
+            # Load levels
+            levels = []
+            levels_elem = root.find("Levels")
             
-            if groupings_elem is not None:
+            # Fallback for legacy Groupings
+            groupings_elem = root.find("Groupings")
+            
+            if levels_elem is not None:
                 # Modern structure
-                for group_elem in groupings_elem.findall("Grouping"):
-                    name_elem = group_elem.find("Name")
-                    desc_elem = group_elem.find("Description")
-                    level_elem = group_elem.find("Level")
+                for lvl_elem in levels_elem.findall("Level"):
+                    name_elem = lvl_elem.find("Name")
+                    id_elem = lvl_elem.find("ID")
+                    desc_elem = lvl_elem.find("Description")
+                    parent_id_elem = lvl_elem.find("ParentID")
                     
-                    groupings.append(RequirementGrouping(
+                    levels.append(RequirementLevel(
+                        id=id_elem.text if id_elem is not None else f"lvl_{name_elem.text.lower()}",
                         name=name_elem.text,
                         description=(desc_elem.text or "") if desc_elem is not None else "",
-                        level=int(level_elem.text) if level_elem is not None else 1
+                        parent_id=parent_id_elem.text if parent_id_elem is not None else None
                     ))
-            elif legacy_levels_elem is not None:
+            elif groupings_elem is not None:
                 # Legacy structure - migrate on load
-                idx = 1
-                for level_elem in legacy_levels_elem.findall("Level"):
-                    name_elem = level_elem.find("Name")
+                idx = 0
+                prev_id = None
+                for group_elem in groupings_elem.findall("Grouping"):
+                    name_elem = group_elem.find("Name")
+                    current_id = f"lvl_{idx}"
                     if name_elem is not None:
-                        desc_elem = level_elem.find("Description")
-                        groupings.append(RequirementGrouping(
+                        desc_elem = group_elem.find("Description")
+                        # Guess hierarchy: sequential? or all top level?
+                        # Let's assume sequential for legacy "levels" which implied 1,2,3
+                        parent_id = prev_id # Chain them
+                        
+                        levels.append(RequirementLevel(
+                            id=current_id,
                             name=name_elem.text,
                             description=(desc_elem.text or "") if desc_elem is not None else "",
-                            level=idx
+                            parent_id=parent_id
                         ))
-                    else:
-                        # Even simpler legacy <Level>String</Level>
-                        groupings.append(RequirementGrouping(
-                            name=level_elem.text,
-                            description="",
-                            level=idx
-                        ))
+                    prev_id = current_id
                     idx += 1
+            else:
+                 # Check for even older legacy <Levels><Level>String</Level>
+                legacy_simple_levels = root.find("Levels") # Name clash, need to check structure
+                # unlikely given explicit 'Levels' check above would catch it if it existed but with different children
+                # Assume fallback defaults if empty or try to parse children
+                pass
+
 
             # Load settings
             settings = ProjectSettings()
@@ -283,7 +305,7 @@ class GitStorage:
                     cats = [c.text for c in group_elem.findall("Category")]
                     categories[key] = cats
             
-            config = ProjectConfig(name=name, groupings=groupings, settings=settings, categories=categories)
+            config = ProjectConfig(name=name, levels=levels, settings=settings, categories=categories)
 
             # Load Traces
             traces = []
@@ -349,9 +371,13 @@ class GitStorage:
             if justification_elem is not None:
                 justification = justification_elem.text
             
+            level = elem.find("Level").text if elem.find("Level") is not None else None
+            grouping_id = elem.find("GroupingID").text if elem.find("GroupingID") is not None else None
+
             artifacts[art_id] = Requirement(
                 id=art_id, title=title, description=desc, category=category,
-                level=elem.find("Level").text,
+                level=level,
+                grouping_id=grouping_id,
                 parent_id=parent_id,
                 parent_ids=parent_ids,
                 justification=justification

@@ -34,8 +34,8 @@ class BaseArtifact(BaseModel):
 
 class Requirement(BaseArtifact):
     type: ArtifactType = ArtifactType.REQUIREMENT
-    grouping_id: Optional[str] = None  # ID of the RequirementGrouping
-    level: Optional[str] = None  # Deprecated in favor of grouping_id, kept for backward compatibility
+    grouping_id: Optional[str] = None  # ID of the RequirementLevel (for backward compatibility, historically grouping_id)
+    level: Optional[str] = None  # The name of the level
     parent_id: Optional[str] = None  # Deprecated, kept for backward compatibility
     parent_ids: List[str] = Field(default_factory=list)  # Multiple parents support
     justification: Optional[str] = None  # Rationale for the requirement
@@ -60,12 +60,12 @@ class VerificationActivity(BaseArtifact):
     setup: Optional[str] = None
     passed: bool = False
 
-class RequirementGrouping(BaseModel):
-    """Requirement grouping with name, description, and hierarchical level."""
+class RequirementLevel(BaseModel):
+    """Requirement level with name, description, and optional parent level for hierarchy."""
     id: str = Field(default_factory=lambda: str(uuid.uuid4())[:8])
     name: str
     description: str = ""
-    level: int = 1
+    parent_id: Optional[str] = None # ID of the parent RequirementLevel, None for top level
 
 class ProjectSettings(BaseModel):
     """Project-wide settings for validation and behavior."""
@@ -74,28 +74,31 @@ class ProjectSettings(BaseModel):
 
 class ProjectConfig(BaseModel):
     name: str
-    groupings: List[RequirementGrouping] = Field(default_factory=lambda: [
-        RequirementGrouping(id="grp_user", name="User", description="User-facing requirements", level=1),
-        RequirementGrouping(id="grp_sys", name="System", description="System-level requirements", level=2)
+    levels: List[RequirementLevel] = Field(default_factory=lambda: [
+        RequirementLevel(id="lvl_user", name="User", description="User-facing requirements", parent_id=None),
+        RequirementLevel(id="lvl_sys", name="System", description="System-level requirements", parent_id="lvl_user")
     ])
+    groupings: List[RequirementLevel] = Field(default_factory=list) # Deprecated alias for backward compatibility
     categories: Dict[str, List[str]] = Field(default_factory=dict)  # Mapping of artifact type/level key to list of categories
     risk_matrix: Dict[str, Any] = {}
     settings: ProjectSettings = Field(default_factory=ProjectSettings)
     
-    def get_grouping_names(self) -> List[str]:
-        """Get list of grouping names."""
-        return [g.name for g in self.groupings]
-    
-    # Deprecated/Alias for backward compatibility if needed, or remove if safe
     def get_level_names(self) -> List[str]:
-        return self.get_grouping_names()
+        """Get list of level names."""
+        return [l.name for l in self.levels]
+
+    def get_grouping_names(self) -> List[str]:
+        return self.get_level_names()
     
     def get_top_level_name(self) -> Optional[str]:
-        """Get the name of the top-level grouping (level 1)."""
-        # Find grouping with lowest level number (should be 1)
-        if self.groupings:
-            sorted_groups = sorted(self.groupings, key=lambda g: g.level)
-            return sorted_groups[0].name
+        """Get the name of the top-level grouping (no parent)."""
+        # Find level with no parent
+        if self.levels:
+            top_levels = [l for l in self.levels if l.parent_id is None]
+            if top_levels:
+                return top_levels[0].name
+            # Fallback if circular or broken
+            return self.levels[0].name
         return None
 
 class ProjectState(BaseModel):

@@ -1,21 +1,20 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { vi } from 'vitest';
-import ProjectDashboard from '../../pages/ProjectDashboard';
-
+import ProjectDashboard from '../../pages/dashboard/ProjectDashboard';
 import React from 'react';
 
 // Mock child components to avoid complex rendering and focus on dashboard structure
-vi.mock('../../pages/RequirementsView', () => ({
+vi.mock('../../pages/requirements/RequirementsView', () => ({
     default: () => React.createElement('div', null, 'Requirements View')
 }));
-vi.mock('../../pages/RiskView', () => ({
+vi.mock('../../pages/risks/RiskView', () => ({
     default: () => React.createElement('div', null, 'Risk View')
 }));
-vi.mock('../../pages/VerificationView', () => ({
+vi.mock('../../pages/verification/VerificationView', () => ({
     default: () => React.createElement('div', null, 'Verification View')
 }));
-vi.mock('../../pages/ProjectSettings', () => ({
+vi.mock('../../pages/settings/ProjectSettings', () => ({
     default: () => React.createElement('div', null, 'Settings View')
 }));
 
@@ -29,11 +28,12 @@ describe('ProjectDashboard Integration', () => {
             json: () => Promise.resolve({
                 config: {
                     name: 'TestProject',
-                    levels: ['User', 'System'],
-                    groupings: [
-                        { id: 'l1', name: 'User', level: 1 },
-                        { id: 'l2', name: 'System', level: 2 }
-                    ]
+                    levels: [
+                        { id: 'l1', name: 'User', parent_id: null },
+                        { id: 'l2', name: 'System', parent_id: 'l1' }
+                    ],
+                    categories: {},
+                    settings: {}
                 },
                 artifacts: {},
                 traces: []
@@ -41,7 +41,7 @@ describe('ProjectDashboard Integration', () => {
         });
     });
 
-    test('renders dashboard and fetches project data', async () => {
+    test('renders dashboard and fetches project data with hierarchical levels', async () => {
         render(
             <MemoryRouter initialEntries={['/project/TestProject']}>
                 <Routes>
@@ -61,6 +61,12 @@ describe('ProjectDashboard Integration', () => {
         // Verify navigation links
         expect(screen.getByText('Overview')).toBeInTheDocument();
         expect(screen.getByText('Requirements')).toBeInTheDocument();
+
+        // Use regex for flexible matching if indentation adds extra chars or structure changes
+        // But getByText should work for the name itself
+        expect(screen.getByText('User')).toBeInTheDocument();
+        expect(screen.getByText('System')).toBeInTheDocument();
+
         expect(screen.getByText('Risk Management')).toBeInTheDocument();
     });
 
@@ -90,5 +96,63 @@ describe('ProjectDashboard Integration', () => {
         await waitFor(() => {
             expect(screen.getByText('Settings View')).toBeInTheDocument();
         });
+    });
+
+    test('handles legacy project data (string levels)', async () => {
+        fetch.mockResolvedValueOnce({
+            ok: true,
+            json: () => Promise.resolve({
+                config: {
+                    name: 'LegacyProject',
+                    levels: ['User', 'System'] // Old string format
+                },
+                artifacts: {},
+                traces: []
+            })
+        });
+
+        render(
+            <MemoryRouter initialEntries={['/project/LegacyProject']}>
+                <Routes>
+                    <Route path="/project/:projectName/*" element={<ProjectDashboard />} />
+                </Routes>
+            </MemoryRouter>
+        );
+
+        await waitFor(() => {
+            expect(screen.getByText('LegacyProject')).toBeInTheDocument();
+        });
+
+        expect(screen.getByText('User')).toBeInTheDocument();
+        expect(screen.getByText('System')).toBeInTheDocument();
+    });
+
+    test('handles project with empty levels', async () => {
+        fetch.mockResolvedValueOnce({
+            ok: true,
+            json: () => Promise.resolve({
+                config: {
+                    name: 'EmptyProject',
+                    levels: []
+                },
+                artifacts: {},
+                traces: []
+            })
+        });
+
+        render(
+            <MemoryRouter initialEntries={['/project/EmptyProject']}>
+                <Routes>
+                    <Route path="/project/:projectName/*" element={<ProjectDashboard />} />
+                </Routes>
+            </MemoryRouter>
+        );
+
+        await waitFor(() => {
+            expect(screen.getByText('EmptyProject')).toBeInTheDocument();
+        });
+
+        // Should render without crashing
+        expect(screen.getByText('Overview')).toBeInTheDocument();
     });
 });

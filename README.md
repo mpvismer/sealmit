@@ -134,12 +134,19 @@ sealmit/
 │   └── pyproject.toml         # Dependencies
 ├── frontend/                   # React frontend
 │   ├── src/
-│   │   ├── components/        # Reusable components
-│   │   ├── pages/             # Page components
+│   │   ├── core/              # App root, styles, router
+│   │   │   ├── App.jsx
+│   │   │   └── index.css
+│   │   ├── components/        # Shared components
+│   │   │   ├── layout/        # Layout & navigation
+│   │   │   └── ai/            # AI assistant components
+│   │   ├── pages/             # Feature-based pages
+│   │   │   ├── dashboard/     # Project list & home
+│   │   │   ├── requirements/  # Requirements management
+│   │   │   ├── risks/         # Risk management
+│   │   │   ├── verification/  # Verification tracking
+│   │   │   └── settings/      # Project settings
 │   │   ├── tests/             # Integration tests
-│   │   │   ├── setup.js       # Test configuration
-│   │   │   └── integration/   # Component tests
-│   │   ├── App.jsx            # Root component
 │   │   └── main.jsx           # Entry point
 │   ├── package.json           # Dependencies
 │   └── vite.config.js         # Build config
@@ -161,7 +168,7 @@ sealmit/
 1. Start the backend server
 2. Open the web interface (http://localhost:8080 for ASIG or http://localhost:5173 for dev)
 3. Enter a project name and click "Create"
-4. Configure requirement levels and risk matrix
+4. Configure requirement groupings and risk matrix
 
 ### Manage Requirements
 
@@ -169,6 +176,7 @@ sealmit/
 2. Click the "Requirements" tab
 3. Create requirements with hierarchical relationships
 4. Assign levels (User, System, Performance, etc.)
+5. Add detailed notes (hidden by default) and attributes
 
 ### Track Risks
 

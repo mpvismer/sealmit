@@ -133,9 +133,13 @@ graph LR
 - **Technology**: React 19, Vite, React Router
 - **Responsibility**:
   - User interface rendering
-  - Client-side routing
+  - Client-side routing (defined in `src/core/App.jsx`)
   - API communication
   - State management
+- **Structure**:
+  - `src/core/`: Application root and global styles
+  - `src/pages/`: Feature-specific views
+  - `src/components/`: Reusable UI elements
 - **Build Output**: Static files in `dist/` directory
 
 ### 3.3 Business Logic Layer
@@ -248,10 +252,11 @@ classDiagram
         +List~Trace~ traces
     }
     
-    class RequirementGrouping {
+    class RequirementLevel {
+        +String id
         +String name
         +String description
-        +Integer level
+        +String parent_id
     }
     
     class ProjectSettings {
@@ -261,7 +266,7 @@ classDiagram
     
     class ProjectConfig {
         +String name
-        +List~RequirementGrouping~ groupings
+        +List~RequirementLevel~ levels
         +Dict risk_matrix
         +ProjectSettings settings
     }
@@ -273,7 +278,7 @@ classDiagram
     ProjectState --> ProjectConfig
     ProjectState --> BaseArtifact
     ProjectState --> Trace
-    ProjectConfig --> RequirementGrouping
+    ProjectConfig --> RequirementLevel
     ProjectConfig --> ProjectSettings
 ```
 
@@ -304,18 +309,18 @@ graph LR
 
 #### Parent Requirement Tracing
 
-The system supports flexible parent-child relationships for requirements:
+The system supports a parent-based hierarchy for requirements, defined by `RequirementLevel`s.
 
-**Default Behavior** (Multiple Parents Allowed):
-- Requirements can trace to multiple parent requirements
-- Provides flexibility for complex projects where a requirement may satisfy multiple higher-level needs
-- Example: A "User Authentication" requirement might satisfy both "Security" and "User Management" parent requirements
-
-**Single Parent Enforcement** (Configurable):
-- Project setting: `enforce_single_parent`
-- When enabled, each requirement can only have one parent
-- Aligns with systems engineering best practices for clean hierarchical decomposition
-- Recommended for projects following strict V-model or waterfall methodologies
+- **Requirement**: Represents an individual requirement.
+  - Fields: `id`, `title`, `description`, `justification`, `category`, `grouping_id` (reference to level), `parent_ids` (list of parent requirement IDs).
+  - Validation: Must belong to a valid Level. Parent requirements must belong to the parent Level of the current requirement's level.
+- **RequirementLevel**: Defines a hierarchical level (e.g., "User Needs", "System Requirements").
+  - Fields: `id`, `name`, `description`, `parent_id` (reference to parent level).
+  - Hierarchy is defined by `parent_id` pointers.
+- **ProjectConfig**: Contains project metadata and configuration.
+  - `levels`: List of `RequirementLevel` definitions.
+  - `categories`: User-defined categories for artifacts.
+  - `settings`: Project-wide policies (e.g., `enforce_single_parent`, `prevent_orphans`).
 
 **Orphan Prevention** (Configurable):
 - Project setting: `prevent_orphans_at_lower_levels`
@@ -453,16 +458,22 @@ projects_data/
   <Name>My Project</Name>
   <Levels>
     <Level>
+      <ID>lvl_user</ID>
       <Name>User</Name>
       <Description>User-facing requirements describing system behavior from user perspective</Description>
+      <ParentID></ParentID> <!-- Top level -->
     </Level>
     <Level>
+      <ID>lvl_sys</ID>
       <Name>System</Name>
       <Description>System-level requirements defining technical implementation</Description>
+      <ParentID>lvl_user</ParentID>
     </Level>
     <Level>
+      <ID>lvl_perf</ID>
       <Name>Performance</Name>
       <Description>Performance and quality requirements</Description>
+      <ParentID>lvl_sys</ParentID>
     </Level>
   </Levels>
   <Settings>
@@ -754,11 +765,11 @@ name: "Requirements Report"
 format: "pdf"
 template: "requirements_template.md.j2"
 filters:
-  artifact_types: ["requirement"]
-  levels: ["User", "System"]
+    artifact_types: ["requirement"]
+    levels: ["User", "System"]
 variables:
-  project_name: "{{ project.config.name }}"
-  date: "{{ now() }}"
+    project_name: "{{ project.config.name }}"
+    date: "{{ now() }}"
 ```
 
 **Features**:

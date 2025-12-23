@@ -10,7 +10,7 @@ description: Start development environment (Backend API + Frontend Dev Server)
 
 ```bash
 cd backend
-uv run uvicorn main:app --reload --port 8000
+uv run uvicorn app.main:app --reload --port 8000
 ```
 
 ```bash

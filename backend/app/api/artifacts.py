@@ -41,15 +41,22 @@ def validate_requirement(requirement: Requirement, state: ProjectState) -> None:
 
     # Resolve grouping_id if missing but level is present (Backward compatibility)
     if not requirement.grouping_id and requirement.level:
-        # Find grouping by name
-        found_group = next((g for g in state.config.groupings if g.name == requirement.level), None)
+        # Find grouping by name in levels
+        found_group = next((g for g in state.config.levels if g.name == requirement.level), None)
+        # Fallback to legacy groupings if needed (unlikely if strictly using levels now)
+        if not found_group and state.config.groupings:
+             found_group = next((g for g in state.config.groupings if g.name == requirement.level), None)
+        
         if found_group:
             requirement.grouping_id = found_group.id
     
     # Validate grouping_id
     current_grouping = None
     if requirement.grouping_id:
-        current_grouping = next((g for g in state.config.groupings if g.id == requirement.grouping_id), None)
+        current_grouping = next((g for g in state.config.levels if g.id == requirement.grouping_id), None)
+        if not current_grouping and state.config.groupings:
+             current_grouping = next((g for g in state.config.groupings if g.id == requirement.grouping_id), None)
+        
         if not current_grouping:
              raise HTTPException(status_code=400, detail=f"Invalid requirement grouping ID: {requirement.grouping_id}")
         # Sync level name for backward compatibility
@@ -59,6 +66,17 @@ def validate_requirement(requirement: Requirement, state: ProjectState) -> None:
     else:
         raise HTTPException(status_code=400, detail="Requirement must have a grouping (level)")
     
+    # Calculate is_top_level early for multiple validations
+    is_top_level = False
+    if current_grouping:
+        # In new RequirementLevel system, top-level means parent_id is None
+        is_top_level = not current_grouping.parent_id
+        
+        # In legacy system (numeric level), top-level is 1 (or min)
+        if hasattr(current_grouping, 'level') and isinstance(current_grouping.level, int):
+             min_level = min((g.level for g in state.config.groupings), default=1)
+             is_top_level = current_grouping.level == min_level
+
     # Validate single parent enforcement
     if settings.enforce_single_parent and len(parent_ids) > 1:
         raise HTTPException(
@@ -68,10 +86,6 @@ def validate_requirement(requirement: Requirement, state: ProjectState) -> None:
     
     # Validate orphan prevention
     if settings.prevent_orphans_at_lower_levels and current_grouping:
-        # Check if this is a top-level requirement (lowest level number, usually 1)
-        min_level = min((g.level for g in state.config.groupings), default=1)
-        is_top_level = current_grouping.level == min_level
-        
         # If not top-level and has no parents, it's an orphan
         if not is_top_level and len(parent_ids) == 0:
             raise HTTPException(
@@ -92,6 +106,31 @@ def validate_requirement(requirement: Requirement, state: ProjectState) -> None:
                 status_code=400,
                 detail=f"Parent '{parent_id}' is not a requirement"
             )
+        
+        # Validate strict parent hierarchy (FR-REQ-013)
+        # Parent must be in the level pointed to by current_grouping.parent_id
+        if current_grouping and current_grouping.parent_id:
+             # Logic to determine parent's level ID
+             parent_level_id = parent.grouping_id
+             
+             # If parent uses legacy 'level' name, try to resolve it
+             if not parent_level_id and parent.level:
+                 found_level = next((g for g in state.config.levels if g.name == parent.level), None)
+                 if found_level:
+                     parent_level_id = found_level.id
+            
+             if parent_level_id != current_grouping.parent_id:
+                  raise HTTPException(
+                      status_code=400,
+                      detail=f"Invalid parent level for parent '{parent.title}'. Expected parent from level ID '{current_grouping.parent_id}' but found '{parent_level_id}'."
+                  )
+        elif is_top_level:
+            # Top level requirements should not have parents
+            if len(parent_ids) > 0:
+                 raise HTTPException(
+                    status_code=400,
+                    detail="Top-level requirements cannot have parents."
+                )
 
 @router.post("/{project_name}/artifacts", response_model=Union[Requirement, RiskHazard, RiskCause, VerificationActivity, BaseArtifact])
 def create_artifact(project_name: str, artifact: Union[Requirement, RiskHazard, RiskCause, VerificationActivity] = Body(...)):

@@ -3,7 +3,7 @@ import re
 import logging
 from fastapi import APIRouter, HTTPException
 from typing import List, Dict
-from app.core.models import ProjectConfig, ProjectState, ProjectSettings, RequirementGrouping
+from app.core.models import ProjectConfig, ProjectState, ProjectSettings, RequirementLevel
 from app.core.storage import GitStorage
 
 # Configure logging
@@ -84,7 +84,6 @@ def get_project(name: str):
             raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
         
         logger.info(f"Loading project: {name}")
-        logger.info(f"Loading project: {name}")
         with GitStorage(project_path) as storage:
             state = storage.load_project()
         logger.info(f"Successfully loaded project {name} with {len(state.artifacts)} artifacts and {len(state.traces)} traces")
@@ -105,7 +104,6 @@ def get_project_settings(name: str):
             raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
         
         logger.info(f"Loading settings for project: {name}")
-        logger.info(f"Loading settings for project: {name}")
         with GitStorage(project_path) as storage:
             state = storage.load_project()
         return state.config.settings
@@ -125,7 +123,6 @@ def update_project_settings(name: str, settings: ProjectSettings):
             raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
         
         logger.info(f"Updating settings for project: {name}")
-        logger.info(f"Updating settings for project: {name}")
         with GitStorage(project_path) as storage:
             state = storage.load_project()
             
@@ -144,42 +141,60 @@ def update_project_settings(name: str, settings: ProjectSettings):
         logger.error(f"Error updating settings for project {name}: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to update project settings")
 
-@router.put("/{name}/groupings", response_model=List[RequirementGrouping])
-def update_project_groupings(name: str, groupings: List[RequirementGrouping]):
-    """Update requirement groupings for a project."""
+@router.put("/{name}/levels", response_model=List[RequirementLevel])
+def update_project_levels(name: str, levels: List[RequirementLevel]):
+    """Update requirement levels for a project."""
     try:
         project_path = os.path.join(PROJECTS_ROOT, name)
         if not os.path.exists(project_path):
             logger.warning(f"Project not found: {name}")
             raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
         
-        # Validate groupings
-        if not groupings:
-            raise HTTPException(status_code=400, detail="At least one requirement grouping is required")
+        # Validate levels
+        if not levels:
+            raise HTTPException(status_code=400, detail="At least one requirement level is required")
         
-        # Check for duplicate grouping names
-        group_names = [g.name for g in groupings]
-        if len(group_names) != len(set(group_names)):
-            raise HTTPException(status_code=400, detail="Duplicate grouping names are not allowed")
+        # Check for duplicate names
+        level_names = [l.name for l in levels]
+        if len(level_names) != len(set(level_names)):
+            raise HTTPException(status_code=400, detail="Duplicate level names are not allowed")
+
+        # Validate hierarchy and check for cycles
+        level_map = {l.id: l for l in levels}
+        for level in levels:
+            if level.parent_id:
+                if level.parent_id not in level_map:
+                    raise HTTPException(status_code=400, detail=f"Parent level not found for {level.name}")
+                if level.parent_id == level.id:
+                    raise HTTPException(status_code=400, detail=f"Level {level.name} cannot be its own parent")
+                
+                # Cycle check
+                visited = {level.id}
+                curr = level
+                while curr.parent_id:
+                    if curr.parent_id in visited:
+                        raise HTTPException(status_code=400, detail=f"Cycle detected in hierarchy involving {curr.name}")
+                    visited.add(curr.parent_id)
+                    curr = level_map[curr.parent_id]
         
-        logger.info(f"Updating requirement groupings for project: {name}")
+        logger.info(f"Updating requirement levels for project: {name}")
         with GitStorage(project_path) as storage:
             state = storage.load_project()
             
-            # Update groupings
-            state.config.groupings = groupings
+            # Update levels
+            state.config.levels = levels
             
             # Save and commit
             storage.save_draft(state)
-            storage.commit(f"Updated requirement groupings")
+            storage.commit(f"Updated requirement levels")
         
-        logger.info(f"Successfully updated {len(groupings)} requirement groupings for project: {name}")
-        return groupings
+        logger.info(f"Successfully updated {len(levels)} requirement levels for project: {name}")
+        return levels
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating groupings for project {name}: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to update requirement groupings")
+        logger.error(f"Error updating levels for project {name}: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to update requirement levels")
 
 @router.put("/{name}/categories", response_model=Dict[str, List[str]])
 def update_project_categories(name: str, categories: Dict[str, List[str]]):
@@ -190,7 +205,6 @@ def update_project_categories(name: str, categories: Dict[str, List[str]]):
             logger.warning(f"Project not found: {name}")
             raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
         
-        logger.info(f"Updating categories for project: {name}")
         logger.info(f"Updating categories for project: {name}")
         with GitStorage(project_path) as storage:
             state = storage.load_project()

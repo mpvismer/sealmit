@@ -1,28 +1,28 @@
 def test_create_project(client):
     response = client.post("/api/projects/", json={
         "name": "TestProject", 
-        "groupings": [
-            {"name": "User", "level": 1},
-            {"name": "System", "level": 2}
+        "levels": [
+            {"id": "lvl_user", "name": "User", "description": "User reqs", "parent_id": None},
+            {"id": "lvl_sys", "name": "System", "description": "System reqs", "parent_id": "lvl_user"}
         ]
     })
     assert response.status_code == 200
     data = response.json()
     assert data["name"] == "TestProject"
-    assert "User" in [g["name"] for g in data["groupings"]]
+    assert "User" in [l["name"] for l in data["levels"]]
 
 def test_create_duplicate_project(client):
     payload = {
         "name": "TestProject", 
-        "groupings": [{"name": "User", "level": 1}]
+        "levels": [{"id": "lvl_user", "name": "User", "description": "User", "parent_id": None}]
     }
     client.post("/api/projects/", json=payload)
     response = client.post("/api/projects/", json=payload)
     assert response.status_code == 400
 
 def test_list_projects(client):
-    client.post("/api/projects/", json={"name": "Proj1", "groupings": [{"name": "User", "level": 1}]})
-    client.post("/api/projects/", json={"name": "Proj2", "groupings": [{"name": "User", "level": 1}]})
+    client.post("/api/projects/", json={"name": "Proj1", "levels": [{"id": "u", "name": "User", "description": "", "parent_id": None}]})
+    client.post("/api/projects/", json={"name": "Proj2", "levels": [{"id": "u", "name": "User", "description": "", "parent_id": None}]})
     
     response = client.get("/api/projects/")
     assert response.status_code == 200
@@ -33,7 +33,7 @@ def test_list_projects(client):
 def test_get_project(client):
     client.post("/api/projects/", json={
         "name": "TestProject", 
-        "groupings": [{"name": "User", "level": 1}]
+        "levels": [{"id": "lvl_user", "name": "User", "description": "User", "parent_id": None}]
     })
     
     response = client.get("/api/projects/TestProject")

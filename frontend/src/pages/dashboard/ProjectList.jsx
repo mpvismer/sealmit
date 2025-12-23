@@ -22,7 +22,13 @@ function ProjectList() {
             const res = await fetch('/api/projects/', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: newProjectName, levels: ['User', 'System'] })
+                body: JSON.stringify({
+                    name: newProjectName,
+                    levels: [
+                        { id: "lvl_user", name: "User", description: "User-facing requirements", parent_id: null },
+                        { id: "lvl_sys", name: "System", description: "System requirements", parent_id: "lvl_user" }
+                    ]
+                })
             });
 
             if (res.ok) {

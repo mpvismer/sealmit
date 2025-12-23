@@ -1,7 +1,6 @@
 .requirements-view {
     padding: 10px 20px;
-    height: 100vh;
-    overflow-y: auto;
+    /* Removed height: 100vh and overflow-y: auto to prevent forced scrolling and allow natural layout flow */
 }
 
 /* View Header */
@@ -39,13 +38,16 @@
 .node-header {
     display: flex;
     align-items: flex-start;
-    padding: 12px;
+    padding: 8px 12px;
+    /* Reduced vertical padding slightly */
     background: white;
     border: 1px solid #e0e0e0;
     border-radius: 6px;
     cursor: pointer;
     transition: all 0.2s;
     gap: 8px;
+    min-height: 48px;
+    /* Ensure minimum height for action buttons */
 }
 
 .node-header:hover {
@@ -57,7 +59,47 @@
     background: #e7f3ff;
     border-color: #007bff;
     border-width: 2px;
+    /* Adjust padding to compensate for border width increase to prevent jump */
+    padding: 7px 11px;
 }
+
+/* New Actions Column */
+.node-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-right: 4px;
+    justify-content: center;
+}
+
+.edit-btn-inline,
+.delete-btn-inline {
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 2px;
+    width: 20px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #adb5bd;
+    font-size: 0.9rem;
+    border-radius: 4px;
+    transition: all 0.2s;
+    line-height: 1;
+}
+
+.edit-btn-inline:hover {
+    color: #007bff;
+    background-color: #e9ecef;
+}
+
+.delete-btn-inline:hover {
+    color: #dc3545;
+    background-color: #e9ecef;
+}
+
 
 .expand-btn {
     background: none;
@@ -72,30 +114,30 @@
     color: #666;
     font-size: 0.8rem;
     flex-shrink: 0;
+    margin-top: 2px;
+    /* Align with first line of text */
 }
 
 .expand-btn:hover {
     color: #007bff;
 }
 
-.expand-placeholder {
-    width: 20px;
-    flex-shrink: 0;
-}
-
 .node-info {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    /* Center content vertically if single line */
 }
 
 .node-title-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
+    display: block;
+    line-height: 1.5;
 }
 
 .node-id {
+    display: inline-block;
     background: #e9ecef;
     color: #495057;
     padding: 2px 8px;
@@ -103,26 +145,33 @@
     font-size: 0.75rem;
     font-family: monospace;
     font-weight: 600;
+    margin-right: 8px;
+    vertical-align: middle;
 }
 
 .node-category {
+    display: inline-block;
     background: #d1ecf1;
     color: #0c5460;
     padding: 2px 8px;
     border-radius: 12px;
     font-size: 0.75rem;
     font-weight: 600;
+    margin-right: 8px;
+    vertical-align: middle;
 }
 
 .node-title {
-    font-weight: 600;
+    display: inline;
+    font-weight: 500;
     color: #2c3e50;
     font-size: 0.95rem;
+    vertical-align: middle;
 }
 
 .node-details {
-    margin-top: 12px;
-    padding-top: 12px;
+    margin-top: 4px;
+    padding-top: 4px;
     border-top: 1px solid #e0e0e0;
 }
 
@@ -135,9 +184,10 @@
 
 .node-justification {
     color: #666;
-    margin: 8px 0;
+    margin: 0px 0;
     font-size: 0.85rem;
     font-style: italic;
+    text-align: left;
 }
 
 .node-parents {
@@ -162,202 +212,9 @@
     background: #fff3cd;
     color: #856404;
     padding: 2px 8px;
-
-    /* Form Styles */
-    .add-form {
-        background: white;
-        padding: 24px;
-        border-radius: 8px;
-        margin-bottom: 24px;
-        border: 1px solid #e0e0e0;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-    }
-
-    .add-form h3 {
-        margin: 0 0 20px 0;
-        color: #2c3e50;
-    }
-
-    .form-group {
-        margin-bottom: 16px;
-    }
-
-    .form-group label {
-        display: block;
-        margin-bottom: 6px;
-        font-weight: 600;
-        color: #495057;
-        font-size: 0.9rem;
-    }
-
-    .form-group input,
-    .form-group select,
-    .form-group textarea {
-        width: 100%;
-        padding: 10px 12px;
-        border: 1px solid #ced4da;
-        border-radius: 4px;
-        font-size: 0.95rem;
-        font-family: inherit;
-    }
-
-    .form-group input:focus,
-    .form-group select:focus,
-    .form-group textarea:focus {
-        outline: none;
-        border-color: #80bdff;
-        box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, .25);
-    }
-
-    .form-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-    }
-
-    .parent-select {
-        min-height: 120px;
-    }
-
-    .hint {
-        color: #6c757d;
-        font-size: 0.85rem;
-        font-weight: normal;
-    }
-
-    .form-actions {
-        display: flex;
-        gap: 12px;
-        margin-top: 20px;
-    }
-
-    .submit-btn {
-        background: #007bff;
-        color: white;
-        border: none;
-        padding: 10px 20px;
-        border-radius: 4px;
-        cursor: pointer;
-        font-weight: 600;
-        transition: background 0.2s;
-    }
-
-    .submit-btn:hover {
-        background: #0056b3;
-    }
-
-    .cancel-btn {
-        background: #6c757d;
-        color: white;
-        border: none;
-        padding: 10px 20px;
-        border-radius: 4px;
-        cursor: pointer;
-        font-weight: 600;
-        transition: background 0.2s;
-    }
-
-    .cancel-btn:hover {
-        background: #5a6268;
-    }
-
-    .add-btn {
-        background: #28a745;
-        color: white;
-        border: none;
-        padding: 10px 20px;
-        border-radius: 4px;
-        cursor: pointer;
-        font-weight: 600;
-        transition: background 0.2s;
-    }
-
-    color: #666;
-    font-size: 0.8rem;
-    flex-shrink: 0;
-}
-
-.expand-btn:hover {
-    color: #007bff;
-}
-
-.expand-placeholder {
-    width: 20px;
-    flex-shrink: 0;
-}
-
-.node-info {
-    flex: 1;
-    min-width: 0;
-}
-
-.node-title-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-
-.node-id {
-    background: #e9ecef;
-    color: #495057;
-    padding: 2px 8px;
     border-radius: 4px;
-    font-size: 0.75rem;
-    font-family: monospace;
-    font-weight: 600;
-}
-
-.node-category {
-    background: #d1ecf1;
-    color: #0c5460;
-    padding: 2px 8px;
-    border-radius: 12px;
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.node-title {
-    font-weight: 600;
-    color: #2c3e50;
-    font-size: 0.95rem;
-}
-
-.node-details {
-    margin-top: 12px;
-    padding-top: 12px;
-    border-top: 1px solid #e0e0e0;
-}
-
-.node-description {
-    color: #666;
-    margin: 0 0 8px 0;
-    font-size: 0.9rem;
-    line-height: 1.5;
-}
-
-.node-justification {
-    color: #666;
-    margin: 8px 0;
-    font-size: 0.85rem;
-    font-style: italic;
-}
-
-.node-parents {
-    margin-top: 8px;
-    font-size: 0.85rem;
-}
-
-.node-parents strong {
-    color: #495057;
-    margin-right: 8px;
-}
-
-.parent-tag {
-    display: inline-block;
-    background: #fff3cd;
-    color: #856404;
-    padding: 2px 8px;
+    margin-right: 4px;
+    font-size: 0.8rem;
 }
 
 /* Form Styles */

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Outlet, Link } from 'react-router-dom';
-import Assistant from './Assistant';
+import Assistant from '../ai/Assistant';
 import './Layout.css';
 
 function Layout() {

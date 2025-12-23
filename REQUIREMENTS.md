@@ -108,19 +108,32 @@ The justification field helps stakeholders understand the rationale behind each 
 |----|-------------|----------|---------------|
 | **FR-PM-001** | The system SHALL allow users to create new projects with configurable settings | High | Projects have different needs; configurable settings ensure the tool adapts to each project's methodology |
 | **FR-PM-002** | The system SHALL support multiple concurrent projects | High | Organizations typically manage multiple projects simultaneously |
-| **FR-PM-003** | The system SHALL allow users to configure requirement groupings per project (e.g., User, System, Performance) | High | Different projects use different requirement taxonomies and decomposition strategies |
+| **FR-PM-003** | The system SHALL allow users to configure requirement levels per project (e.g., User, System, Performance) | High | Different projects use different requirement taxonomies and decomposition strategies |
 | **FR-PM-004** | The system SHALL display a list of all available projects | High | Users need to navigate between projects easily |
 | **FR-PM-005** | The system SHALL provide a dashboard view for each project showing key metrics | Medium | Provides quick overview of project status and health |
-| **FR-PM-006** | The system SHALL provide a per-project interface for editing requirement grouping titles | High | Allows customization of requirement grouping names to match project terminology |
-| **FR-PM-007** | The system SHALL provide a per-project interface for adding and removing requirement groupings | High | Projects may need different numbers of requirement levels/groupings based on complexity |
-| **FR-PM-008** | The system SHALL support a description field for each requirement grouping | High | Helps document the purpose of each level for team understanding and AI assistance |
+| **FR-PM-006** | The system SHALL provide a per-project interface for editing requirement level titles | High | Allows customization of requirement level names to match project terminology |
+| **FR-PM-007** | The system SHALL provide a per-project interface for adding and removing requirement levels | High | Projects may need different numbers of requirement levels based on complexity |
+| **FR-PM-008** | The system SHALL support a description field for each requirement level | High | Helps document the purpose of each level for team understanding and AI assistance |
 | **FR-PM-009** | The system SHALL provide a per-project settings page | High | Centralizes project configuration for easy management |
 | **FR-PM-010** | Each project setting SHALL include a title and detailed description | Medium | Ensures users understand the purpose and impact of each setting |
 | **FR-PM-011** | The system SHALL provide a setting to enforce single parent per requirement | Medium | Allows projects to enforce clean requirement hierarchies when desired |
 | **FR-PM-012** | The system SHALL provide a setting to prevent orphan requirements at lower levels | Medium | Ensures all non-top-level requirements are properly traced to parent requirements |
 | **FR-PM-013** | The system SHALL allow orphan requirements at the top level regardless of orphan prevention setting | High | Top-level requirements naturally have no parents and must be allowed |
 
-### 3.2 Requirements Management
+### 3.2 Requirement Levels
+The system shall support hierarchical requirement levels (e.g., Level 1: System, Level 2: Subsystem).
+Projects can define their own levels and hierarchy.
+Each level can have a parent level, defining the traceback structure.
+The system shall enforce that requirements at a lower level must trace to requirements at the immediate parent level (if configured).
+
+| ID | Requirement | Priority | Justification |
+| :--- | :--- | :--- | :--- |
+| REQ-LEVEL-001 | The system shall allow users to define custom Requirement Levels for a project. | High | To adapt to different project needs. |
+| REQ-LEVEL-002 | The system shall allow defining a hierarchy for Requirement Levels (e.g. Level B is a child of Level A). | High | To enforce proper traceability flow. |
+| REQ-LEVEL-003 | The system shall prevent cyclic dependencies in Requirement Levels. | Medium | To maintain a valid hierarchy. |
+| REQ-LEVEL-004 | The system shall display requirements organized by their Level in the UI. | Medium | for better navigability. |
+
+### 3.3 Requirements Management
 
 | ID | Requirement | Priority | Justification |
 |----|-------------|----------|---------------|
@@ -136,6 +149,7 @@ The justification field helps stakeholders understand the rationale behind each 
 | **FR-REQ-010** | The system SHALL support single parent tracing per requirement as the preferred practice | High | Aligns with systems engineering best practices for clean requirement decomposition |
 | **FR-REQ-011** | The system SHALL support multiple parent tracing per requirement by default | High | Provides flexibility for complex projects where requirements may satisfy multiple parent requirements |
 | **FR-REQ-012** | The system SHALL allow per-project enforcement of single parent requirement tracing | Medium | Enables projects to enforce clean hierarchies when desired through project settings |
+| **FR-REQ-013** | The system SHALL enforce that requirement parents must belong to the immediate parent level | High | Maintains strict hierarchical integrity and prevents skipping levels in the requirement tree |
 
 ### 3.3 Risk Management
 
