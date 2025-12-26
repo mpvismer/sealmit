@@ -3,7 +3,7 @@ import logging
 import git
 import xml.etree.ElementTree as ET
 from typing import Optional, Dict, List
-from .models import ProjectState, ProjectConfig, BaseArtifact, Trace, ArtifactType, Requirement, RiskHazard, RiskCause, VerificationActivity, VerificationMethod, RequirementLevel, ProjectSettings
+from .models import ProjectState, ProjectConfig, BaseArtifact, Trace, ArtifactType, Requirement, RiskHazard, RiskCause, RiskHarm, VerificationActivity, VerificationMethod, RequirementLevel, ProjectSettings
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -78,7 +78,14 @@ class GitStorage:
             # Save Settings
             settings_elem = ET.SubElement(config_root, "Settings")
             ET.SubElement(settings_elem, "EnforceSingleParent").text = str(state.config.settings.enforce_single_parent)
+            ET.SubElement(settings_elem, "EnforceSingleParent").text = str(state.config.settings.enforce_single_parent)
             ET.SubElement(settings_elem, "PreventOrphansAtLowerLevels").text = str(state.config.settings.prevent_orphans_at_lower_levels)
+
+            # Save Hazard Types (New)
+            if state.config.hazard_types:
+                haz_types_elem = ET.SubElement(config_root, "HazardTypes")
+                for ht in state.config.hazard_types:
+                    ET.SubElement(haz_types_elem, "Type").text = ht
 
             # Save Categories Config
             if state.config.categories:
@@ -159,6 +166,8 @@ class GitStorage:
             return "risk_hazards.xml"
         elif key == "risk_cause":
             return "risk_causes.xml"
+        elif key == "risk_harm":
+            return "risk_harms.xml"
         elif key == "verification_activity":
             return "verification_activities.xml"
         return f"{safe_key}.xml"
@@ -200,16 +209,26 @@ class GitStorage:
             elif isinstance(artifact, RiskHazard):
                 if artifact.severity:
                     ET.SubElement(art_elem, "Severity").text = artifact.severity
+                if artifact.hazard_type:
+                    ET.SubElement(art_elem, "HazardType").text = artifact.hazard_type
+                if artifact.hazard_type:
+                    ET.SubElement(art_elem, "HazardType").text = artifact.hazard_type
             elif isinstance(artifact, RiskCause):
                 if artifact.probability:
                     ET.SubElement(art_elem, "Probability").text = artifact.probability
+            elif isinstance(artifact, RiskHarm):
+                if artifact.severity:
+                    ET.SubElement(art_elem, "Severity").text = artifact.severity
+                if artifact.clinical_rationale:
+                    ET.SubElement(art_elem, "ClinicalRationale").text = artifact.clinical_rationale
             elif isinstance(artifact, VerificationActivity):
                 ET.SubElement(art_elem, "Method").text = artifact.method.value
                 if artifact.procedure:
                     ET.SubElement(art_elem, "Procedure").text = artifact.procedure
                 if artifact.setup:
                     ET.SubElement(art_elem, "Setup").text = artifact.setup
-                ET.SubElement(art_elem, "Passed").text = str(artifact.passed)
+                if artifact.configuration:
+                    ET.SubElement(art_elem, "Configuration").text = artifact.configuration
 
         tree = ET.ElementTree(root)
         ET.indent(tree, space="  ", level=0)
@@ -305,7 +324,15 @@ class GitStorage:
                     cats = [c.text for c in group_elem.findall("Category")]
                     categories[key] = cats
             
-            config = ProjectConfig(name=name, levels=levels, settings=settings, categories=categories)
+            # Load Hazard Types
+            hazard_types = ["Electrical", "Mechanical", "Chemical", "Software", "General"] # defaults
+            haz_types_elem = root.find("HazardTypes")
+            if haz_types_elem is not None:
+                loaded_types = [t.text for t in haz_types_elem.findall("Type")]
+                if loaded_types:
+                    hazard_types = loaded_types
+
+            config = ProjectConfig(name=name, levels=levels, settings=settings, categories=categories, hazard_types=hazard_types)
 
             # Load Traces
             traces = []
@@ -385,12 +412,19 @@ class GitStorage:
         elif art_type == ArtifactType.RISK_HAZARD:
             artifacts[art_id] = RiskHazard(
                 id=art_id, title=title, description=desc, category=category,
-                severity=elem.find("Severity").text if elem.find("Severity") is not None else None
+                severity=elem.find("Severity").text if elem.find("Severity") is not None else None,
+                hazard_type=elem.find("HazardType").text if elem.find("HazardType") is not None else None
             )
         elif art_type == ArtifactType.RISK_CAUSE:
             artifacts[art_id] = RiskCause(
                 id=art_id, title=title, description=desc, category=category,
                 probability=elem.find("Probability").text if elem.find("Probability") is not None else None
+            )
+        elif art_type == ArtifactType.RISK_HARM:
+            artifacts[art_id] = RiskHarm(
+                id=art_id, title=title, description=desc, category=category,
+                severity=elem.find("Severity").text if elem.find("Severity") is not None else None,
+                clinical_rationale=elem.find("ClinicalRationale").text if elem.find("ClinicalRationale") is not None else None
             )
         elif art_type == ArtifactType.VERIFICATION_ACTIVITY:
             artifacts[art_id] = VerificationActivity(
@@ -398,7 +432,7 @@ class GitStorage:
                 method=VerificationMethod(elem.find("Method").text),
                 procedure=elem.find("Procedure").text if elem.find("Procedure") is not None else None,
                 setup=elem.find("Setup").text if elem.find("Setup") is not None else None,
-                passed=elem.find("Passed").text == "True"
+                configuration=elem.find("Configuration").text if elem.find("Configuration") is not None else None
             )
 
     def commit(self, message: str):

@@ -15,6 +15,7 @@ class ArtifactType(str, Enum):
     REQUIREMENT = "requirement"
     RISK_HAZARD = "risk_hazard"
     RISK_CAUSE = "risk_cause"
+    RISK_HARM = "risk_harm"
     VERIFICATION_ACTIVITY = "verification_activity"
     VERIFICATION_RESULT = "verification_result"
 
@@ -45,10 +46,17 @@ class Requirement(BaseArtifact):
 class RiskHazard(BaseArtifact):
     type: ArtifactType = ArtifactType.RISK_HAZARD
     severity: Optional[str] = None
+    hazard_type: Optional[str] = None
+    # description is inherited from BaseArtifact but we might want to hide it in UI or keeping it as "Description" matches BaseArtifact.
 
 class RiskCause(BaseArtifact):
     type: ArtifactType = ArtifactType.RISK_CAUSE
     probability: Optional[str] = None
+
+class RiskHarm(BaseArtifact):
+    type: ArtifactType = ArtifactType.RISK_HARM
+    severity: Optional[str] = None
+    clinical_rationale: Optional[str] = None
 
 class VerificationMethod(str, Enum):
     TEST = "test"
@@ -61,7 +69,6 @@ class VerificationActivity(BaseArtifact):
     procedure: Optional[str] = None
     setup: Optional[str] = None
     configuration: Optional[str] = None
-    # passed is deprecated, derived from latest VerificationResult
 
 class VerificationResult(BaseArtifact):
     type: ArtifactType = ArtifactType.VERIFICATION_RESULT
@@ -91,6 +98,7 @@ class ProjectConfig(BaseModel):
     groupings: List[RequirementLevel] = Field(default_factory=list) # Deprecated alias for backward compatibility
     categories: Dict[str, List[str]] = Field(default_factory=dict)  # Mapping of artifact type/level key to list of categories
     risk_matrix: Dict[str, Any] = {}
+    hazard_types: List[str] = Field(default_factory=lambda: ["Electrical", "Mechanical", "Chemical", "Software", "General"])
     settings: ProjectSettings = Field(default_factory=ProjectSettings)
     
     def get_level_names(self) -> List[str]:
@@ -113,5 +121,5 @@ class ProjectConfig(BaseModel):
 
 class ProjectState(BaseModel):
     config: ProjectConfig
-    artifacts: Dict[str, Union[Requirement, RiskHazard, RiskCause, VerificationActivity, VerificationResult, BaseArtifact]]
+    artifacts: Dict[str, Union[Requirement, RiskHazard, RiskCause, RiskHarm, VerificationActivity, VerificationResult, BaseArtifact]]
     traces: List[Trace]

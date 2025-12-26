@@ -223,3 +223,31 @@ def update_project_categories(name: str, categories: Dict[str, List[str]]):
     except Exception as e:
         logger.error(f"Error updating categories for project {name}: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to update project categories")
+
+@router.put("/{name}/hazard-types", response_model=List[str])
+def update_project_hazard_types(name: str, hazard_types: List[str]):
+    """Update project hazard types."""
+    try:
+        project_path = os.path.join(PROJECTS_ROOT, name)
+        if not os.path.exists(project_path):
+            logger.warning(f"Project not found: {name}")
+            raise HTTPException(status_code=404, detail=f"Project '{name}' not found")
+        
+        logger.info(f"Updating hazard types for project: {name}")
+        with GitStorage(project_path) as storage:
+            state = storage.load_project()
+            
+            # Update hazard types
+            state.config.hazard_types = hazard_types
+            
+            # Save and commit
+            storage.save_draft(state)
+            storage.commit(f"Updated project hazard types")
+        
+        logger.info(f"Successfully updated hazard types for project: {name}")
+        return hazard_types
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error updating hazard types for project {name}: {str(e)}")
+        raise HTTPException(status_code=500, detail="Failed to update project hazard types")
