@@ -1,10 +1,11 @@
 ---
 trigger: always_on
-glob: "*"
 description: Enforce documentation standards
 ---
+
 # Documentation Standards
 
 - **Requirements**: Every entry in `REQUIREMENTS.md` MUST have a "Justification" field.
-- **Consistency**: Ensure `docs/KNOWLEDGE_BASE.md` matches `README.md` and the codebase.
+- **Knowledge Item**: Consult whenever you need clarification on architecture, workflows, or stack. Update immediately if you change key systems (e.g., adding a new tool, changing the API).
 - **Design Docs**: These are "living" documents. Update them as you work to reflect current state.
+- **Consistency**: Ensure `README.md` is kept up to date and consistent with the project implementation state.

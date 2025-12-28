@@ -31,7 +31,7 @@ Comprehensive documentation is organized following software engineering best pra
 | **[DETAILED_DESIGN_BACKEND.md](docs/DETAILED_DESIGN_BACKEND.md)** | Backend implementation details & status |
 | **[DETAILED_DESIGN_FRONTEND.md](docs/DETAILED_DESIGN_FRONTEND.md)** | Frontend implementation details & status |
 | **[TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md)** | Testing architecture and approach |
-| **[KNOWLEDGE_BASE.md](docs/KNOWLEDGE_BASE.md)** | Comprehensive project knowledge base |
+| **[.agent/knowledge/](.agent/knowledge/)** | Comprehensive project knowledge items |
 
 ---
 
@@ -401,7 +401,7 @@ For questions, issues, or feature requests, please refer to the documentation:
 - **Architecture**: [ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - **Backend Details**: [DETAILED_DESIGN_BACKEND.md](docs/DETAILED_DESIGN_BACKEND.md)
 - **Frontend Details**: [DETAILED_DESIGN_FRONTEND.md](docs/DETAILED_DESIGN_FRONTEND.md)
-- **Knowledge Base**: [KNOWLEDGE_BASE.md](docs/KNOWLEDGE_BASE.md)
+- **Knowledge Base**: [.agent/knowledge/](.agent/knowledge/)
 
 ---
 

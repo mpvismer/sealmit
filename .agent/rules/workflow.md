@@ -24,4 +24,4 @@ description: Enforce the Golden Workflow
     - Review all test coverage, updating existing tests as needed (based on the design), and add any new testing coverage for the design updates. 
     - Run integration tests immediately after implementation.
     - Fix failures immediately.
-    - Update `docs/KNOWLEDGE_BASE.md` if key concepts or patterns have changed.
+    - Update `.agent/knowledge/` if key concepts or patterns have changed.
