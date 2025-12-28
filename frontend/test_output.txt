@@ -1,0 +1,61 @@
+
+> frontend@0.0.0 test
+> vitest --run
+
+
+[1m[46m RUN [49m[22m [36mv4.0.14 [39m[90mC:/projects/sealmit/frontend[39m
+
+ [32m✓[39m src/tests/integration/simple.test.js [2m([22m[2m1 test[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m src/tests/integration/RequirementsView.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 518[2mms[22m[39m
+ [32m✓[39m src/tests/integration/ProjectDashboard.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 455[2mms[22m[39m
+ [32m✓[39m src/tests/integration/VerificationFlow.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 561[2mms[22m[39m
+     [33m[2m✓[22m[39m Renders Verification Activity and allows Adding Result [33m 343[2mms[22m[39m
+ [31m❯[39m src/tests/integration/Traceability.test.jsx [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 468[2mms[22m[39m
+[31m     [31m×[31m RiskView: Opens modal and shows TraceabilitySection[39m[32m 268[2mms[22m[39m
+     [32m✓[39m RequirementsView: Shows TraceabilitySection in details[32m 193[2mms[22m[39m
+ [31m❯[39m src/tests/integration/RiskEntry.test.jsx [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 553[2mms[22m[39m
+     [33m[2m✓[22m[39m Renders Risk Matrix with Harms and P2 [33m 387[2mms[22m[39m
+[31m     [31m×[31m Allows adding a new Risk Entry[39m[32m 160[2mms[22m[39m
+ [32m✓[39m src/tests/integration/RequirementLinking.test.jsx [2m([22m[2m1 test[22m[2m)[22m[33m 1051[2mms[22m[39m
+     [33m[2m✓[22m[39m Adds a trace from Requirement to Hazard (Mitigates) [33m 1045[2mms[22m[39m
+ [31m❯[39m src/tests/integration/RiskLinking.test.jsx [2m([22m[2m4 tests[22m[2m | [22m[31m3 failed[39m[2m)[22m[33m 1175[2mms[22m[39m
+[31m     [31m×[31m Renders Hazardous Situations view and allows adding a Hazard with Links[39m[33m 762[2mms[22m[39m
+[31m     [31m×[31m Closes modal on Esc key press[39m[32m 177[2mms[22m[39m
+     [32m✓[39m Navigate directly to views and verify list rendering[32m 134[2mms[22m[39m
+[31m     [31m×[31m Renders Harms view and allows adding a Harm with Custom ID[39m[32m 96[2mms[22m[39m
+ [32m✓[39m src/pages/requirements/__tests__/RequirementFormModal.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1266[2mms[22m[39m
+     [33m[2m✓[22m[39m renders correctly for new requirement [33m 694[2mms[22m[39m
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 5 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/tests/integration/RiskEntry.test.jsx[2m > [22mRisk Matrix and Entry Flow[2m > [22mAllows adding a new Risk Entry
+[41m[1m FAIL [22m[49m src/tests/integration/RiskLinking.test.jsx[2m > [22mRisk Management Integration[2m > [22mRenders Hazardous Situations view and allows adding a Hazard with Links
+[41m[1m FAIL [22m[49m src/tests/integration/RiskLinking.test.jsx[2m > [22mRisk Management Integration[2m > [22mCloses modal on Esc key press
+[41m[1m FAIL [22m[49m src/tests/integration/RiskLinking.test.jsx[2m > [22mRisk Management Integration[2m > [22mRenders Harms view and allows adding a Harm with Custom ID
+[41m[1m FAIL [22m[49m src/tests/integration/Traceability.test.jsx[2m > [22mTraceability Features[2m > [22mRiskView: Opens modal and shows TraceabilitySection
+[31m[1mError[22m: useBlocker must be used within a data router.  See https://reactrouter.com/en/main/routers/picking-a-router.[39m
+[90m [2m❯[22m invariant node_modules/react-router/dist/development/chunk-4WY6JWTD.mjs:[2m188:11[22m[39m
+[90m [2m❯[22m useDataRouterContext node_modules/react-router/dist/development/chunk-4WY6JWTD.mjs:[2m5799:3[22m[39m
+[90m [2m❯[22m useBlocker node_modules/react-router/dist/development/chunk-4WY6JWTD.mjs:[2m5881:30[22m[39m
+[36m [2m❯[22m FormModal src/components/common/FormModal.jsx:[2m31:21[22m[39m
+    [90m 29| [39m
+    [90m 30| [39m    [90m// Block navigation if dirty[39m
+    [90m 31| [39m    [35mconst[39m blocker [33m=[39m [34museBlocker[39m(
+    [90m   | [39m                    [31m^[39m
+    [90m 32| [39m        ({ currentLocation[33m,[39m nextLocation }) [33m=>[39m
+    [90m 33| [39m            isDirty && currentLocation.pathname !== nextLocation.pathn…
+[90m [2m❯[22m Object.react_stack_bottom_frame node_modules/react-dom/cjs/react-dom-client.development.js:[2m25904:20[22m[39m
+[90m [2m❯[22m renderWithHooks node_modules/react-dom/cjs/react-dom-client.development.js:[2m7662:22[22m[39m
+[90m [2m❯[22m updateFunctionComponent node_modules/react-dom/cjs/react-dom-client.development.js:[2m10166:19[22m[39m
+[90m [2m❯[22m beginWork node_modules/react-dom/cjs/react-dom-client.development.js:[2m11778:18[22m[39m
+[90m [2m❯[22m runWithFiberInDEV node_modules/react-dom/cjs/react-dom-client.development.js:[2m874:13[22m[39m
+[90m [2m❯[22m performUnitOfWork node_modules/react-dom/cjs/react-dom-client.development.js:[2m17641:22[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯[22m[39m
+
+
+[2m Test Files [22m [1m[31m3 failed[39m[22m[2m | [22m[1m[32m6 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[31m5 failed[39m[22m[2m | [22m[1m[32m22 passed[39m[22m[90m (27)[39m
+[2m   Start at [22m 22:20:48
+[2m   Duration [22m 8.07s[2m (transform 5.22s, setup 4.57s, import 12.12s, tests 6.05s, environment 33.46s)[22m
+

@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import './RiskFormModal.css';
+import FormModal from '../../components/common/FormModal';
 
 function RiskFormModal({
-    type, // 'risk_hazard' or 'risk_cause'
+    type, // 'risk_hazard', 'risk_cause', 'risk_harm'
     editingArtifact,
     artifacts,
     config,
@@ -10,185 +10,184 @@ function RiskFormModal({
     onCancel
 }) {
     const isHazard = type === 'risk_hazard';
+    const isHarm = type === 'risk_harm';
+
+    // Helper to generate IDs
+    const generateId = () => {
+        const prefix = isHazard ? 'HAZ' : (isHarm ? 'HARM' : 'CAUSE');
+        const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+        return `${prefix}-${random}`;
+    };
 
     const getInitialState = () => {
         if (editingArtifact) {
             return {
-                title: editingArtifact.title,
+                id: editingArtifact.id,
+                title: editingArtifact.title || '',
                 description: editingArtifact.description || '',
+                notes: editingArtifact.notes || '',
                 severity: editingArtifact.severity || 'Medium',
+                p2: editingArtifact.p2 || 'Medium',
                 probability: editingArtifact.probability || 'Medium',
+                hazard_type: editingArtifact.hazard_type || '',
                 category: editingArtifact.category || '',
-                trace_ids: editingArtifact.trace_ids || [] // This will hold IDs we want to link to
+                clinical_rationale: editingArtifact.clinical_rationale || '',
+                _showNotes: !!editingArtifact.description
+            };
+        } else {
+            return {
+                id: generateId(),
+                title: '',
+                description: '',
+                notes: '',
+                severity: 'Medium',
+                p2: 'Medium',
+                probability: 'Medium',
+                hazard_type: '',
+                category: '',
+                clinical_rationale: '',
+                _showNotes: false
             };
         }
-        return {
-            title: '',
-            description: '',
-            severity: 'Medium',
-            probability: 'Medium',
-            category: '',
-            trace_ids: []
-        };
     };
 
+    // Use a ref to store the initial state for strict comparison, updating it only when editingArtifact changes significantly
+    // However, since the modal is likely mounted/unmounted or the key changes, just computing it once is usually enough.
+    // If the component is persistent we need to be careful.
+    // Assuming the modal is re-mounted or key changes when editingArtifact changes (common pattern).
+    // If not, we might need useEffect to reset.
+    // Given the previous code used useEffect to reset form data, let's stick to that pattern but use initialization for clean dirty check.
+
     const [formData, setFormData] = useState(getInitialState());
-    const [showTracePicker, setShowTracePicker] = useState(false);
-    const [traceSearch, setTraceSearch] = useState('');
-    const pickerRef = useRef(null);
+    const [initialData, setInitialData] = useState(getInitialState());
 
-    // Initial traces calculation (if editing)
     useEffect(() => {
-        // If we have traces in the project data, we should find related ones
-        // But the artifacts object passed here might not contain traces list separately.
-        // Actually, RiskView should pass existing traces if we want to show them in the modal.
-    }, []);
+        const newState = getInitialState();
+        setFormData(newState);
+        setInitialData(newState);
+    }, [editingArtifact, type]);
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
+    const isDirty = JSON.stringify(formData) !== JSON.stringify(initialData);
+
+    const getTitle = () => {
+        if (isHazard) return 'Hazardous Situation';
+        if (isHarm) return 'Harm';
+        return 'Cause';
+    };
+
+    const handleSave = () => {
         onSave(formData);
     };
 
-    const getTraceableArtifacts = () => {
-        const allArtifacts = Object.values(artifacts);
-        if (isHazard) {
-            // Hazards can trace to Requirements (Mitigations)
-            return allArtifacts.filter(a => a.type === 'requirement');
-        } else {
-            // Causes can trace to Hazards (Causes) and Requirements (Mitigations)
-            return allArtifacts.filter(a => a.type === 'risk_hazard' || a.type === 'requirement');
-        }
-    };
-
-    const filteredOptions = getTraceableArtifacts()
-        .filter(a => !formData.trace_ids.includes(a.id))
-        .filter(a => a.title.toLowerCase().includes(traceSearch.toLowerCase()) || a.id.toLowerCase().includes(traceSearch.toLowerCase()))
-        .slice(0, 10);
-
-    const addTrace = (id) => {
-        setFormData(prev => ({ ...prev, trace_ids: [...prev.trace_ids, id] }));
-        setShowTracePicker(false);
-        setTraceSearch('');
-    };
-
-    const removeTrace = (id) => {
-        setFormData(prev => ({ ...prev, trace_ids: prev.trace_ids.filter(tid => tid !== id) }));
-    };
-
     return (
-        <div className="modal-overlay">
-            <div className="modal-content">
-                <form onSubmit={handleSubmit} className="risk-form">
-                    <h3>{editingArtifact ? `Edit ${isHazard ? 'Hazard' : 'Cause'}` : `New ${isHazard ? 'Hazard' : 'Cause'}`}</h3>
-
-                    <div className="form-group">
-                        <label>Title</label>
-                        <input
-                            value={formData.title}
-                            onChange={e => setFormData({ ...formData, title: e.target.value })}
-                            required
-                            autoFocus
-                        />
-                    </div>
-
-                    <div className="form-row">
-                        <div className="form-group">
-                            <label>{isHazard ? 'Severity' : 'Probability'}</label>
-                            <select
-                                value={isHazard ? formData.severity : formData.probability}
-                                onChange={e => setFormData({ ...formData, [isHazard ? 'severity' : 'probability']: e.target.value })}
-                            >
-                                <option value="High">High</option>
-                                <option value="Medium">Medium</option>
-                                <option value="Low">Low</option>
-                            </select>
-                        </div>
-                        <div className="form-group">
-                            <label>Category</label>
-                            <select
-                                value={formData.category}
-                                onChange={e => setFormData({ ...formData, category: e.target.value })}
-                            >
-                                <option value="">Select Category...</option>
-                                {(config?.categories?.[type] || []).map(cat => (
-                                    <option key={cat} value={cat}>{cat}</option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-
-                    <div className="form-group">
-                        <label>Description</label>
-                        <textarea
-                            value={formData.description}
-                            onChange={e => setFormData({ ...formData, description: e.target.value })}
-                            rows={3}
-                        />
-                    </div>
-
-                    <div className="form-group traceability-section" ref={pickerRef}>
-                        <div className="label-row">
-                            <label>Traceability (Links)</label>
-                            <button
-                                type="button"
-                                className="add-trace-btn"
-                                onClick={() => setShowTracePicker(!showTracePicker)}
-                            >
-                                (+) Add
-                            </button>
-                        </div>
-
-                        {showTracePicker && (
-                            <div className="trace-picker-popup">
-                                <input
-                                    type="text"
-                                    placeholder="Search artifacts..."
-                                    value={traceSearch}
-                                    onChange={e => setTraceSearch(e.target.value)}
-                                    autoFocus
-                                />
-                                <div className="trace-options-list">
-                                    {filteredOptions.length === 0 ? (
-                                        <div className="no-options">No artifacts found.</div>
-                                    ) : (
-                                        filteredOptions.map(a => (
-                                            <div key={a.id} className="trace-option" onClick={() => addTrace(a.id)}>
-                                                <span className="option-type">[{a.type.split('_').pop()}]</span>
-                                                <span className="option-title">{a.title}</span>
-                                            </div>
-                                        ))
-                                    )}
-                                </div>
-                            </div>
-                        )}
-
-                        <div className="selected-traces-list">
-                            {formData.trace_ids.length === 0 && <div className="no-traces-msg">No links established.</div>}
-                            {formData.trace_ids.map(id => {
-                                const artifact = artifacts[id] || { title: 'Unknown', type: 'unknown' };
-                                return (
-                                    <div key={id} className="trace-chip">
-                                        <span className="trace-type-label">{artifact.type.split('_').pop()}</span>
-                                        <span className="trace-title">{artifact.title}</span>
-                                        <button type="button" onClick={() => removeTrace(id)} className="remove-trace-btn">×</button>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-
-                    <div className="form-actions">
-                        <button type="submit" className="submit-btn">
-                            {editingArtifact ? 'Update' : 'Save'}
-                        </button>
-                        <button type="button" onClick={onCancel} className="cancel-btn">
-                            Cancel
-                        </button>
-                    </div>
-                </form>
+        <FormModal
+            title={editingArtifact ? `Edit ${getTitle()}` : `New ${getTitle()}`}
+            onClose={onCancel}
+            onSave={handleSave}
+            isDirty={isDirty}
+            submitLabel={editingArtifact ? 'Update' : 'Save'}
+            formId="risk-form"
+        >
+            <div className="form-group full-width">
+                <label>ID (Unique Code)</label>
+                <input
+                    value={formData.id}
+                    onChange={e => setFormData({ ...formData, id: e.target.value })}
+                    required
+                    placeholder={`e.g. ${isHazard ? 'HAZ-001' : (isHarm ? 'HARM-001' : 'CAUSE-001')}`}
+                />
             </div>
-        </div>
+
+            <div className="form-group full-width">
+                <label>Title</label>
+                <input
+                    value={formData.title}
+                    onChange={e => setFormData({ ...formData, title: e.target.value })}
+                    required
+                    autoFocus
+                    placeholder={`Enter ${getTitle()} Title...`}
+                />
+            </div>
+
+            <div className="form-row">
+                <div className="form-group">
+                    <label>{isHazard || isHarm ? 'Severity' : 'Probability'}</label>
+                    <select
+                        value={isHazard || isHarm ? formData.severity : formData.probability}
+                        onChange={e => setFormData({ ...formData, [isHazard || isHarm ? 'severity' : 'probability']: e.target.value })}
+                    >
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                    </select>
+                </div>
+
+                {isHazard && (
+                    <div className="form-group">
+                        <label>Probability (P2)</label>
+                        <select
+                            value={formData.p2 || 'Medium'}
+                            onChange={e => setFormData({ ...formData, p2: e.target.value })}
+                        >
+                            <option value="High">High</option>
+                            <option value="Medium">Medium</option>
+                            <option value="Low">Low</option>
+                        </select>
+                    </div>
+                )}
+            </div>
+
+            {isHazard && (
+                <div className="form-group full-width">
+                    <label>Hazard Type</label>
+                    <select
+                        value={formData.hazard_type}
+                        onChange={e => setFormData({ ...formData, hazard_type: e.target.value })}
+                    >
+                        <option value="">Select Type...</option>
+                        {(config?.hazard_types || []).map(t => (
+                            <option key={t} value={t}>{t}</option>
+                        ))}
+                    </select>
+                </div>
+            )}
+
+            {isHarm && (
+                <div className="form-group full-width">
+                    <label>Clinical Rationale</label>
+                    <textarea
+                        value={formData.clinical_rationale}
+                        onChange={e => setFormData({ ...formData, clinical_rationale: e.target.value })}
+                        rows={2}
+                        placeholder="Explain severity based on clinical data..."
+                    />
+                </div>
+            )}
+
+            <div className="form-group full-width">
+                <label>
+                    Notes
+                    <button
+                        type="button"
+                        className="toggle-notes-btn"
+                        onClick={() => setFormData(prev => ({ ...prev, _showNotes: !prev._showNotes }))}
+                        style={{ marginLeft: '10px', fontSize: '0.8em', cursor: 'pointer', background: 'none', border: 'none', color: '#007bff', textDecoration: 'underline' }}
+                    >
+                        {formData._showNotes || formData.description ? '(- Hide)' : '(+ Add Notes)'}
+                    </button>
+                </label>
+                {(formData._showNotes || formData.description) && (
+                    <textarea
+                        value={formData.description}
+                        onChange={e => setFormData({ ...formData, description: e.target.value })}
+                        rows={3}
+                        placeholder="Internal notes..."
+                    />
+                )}
+            </div>
+        </FormModal>
     );
 }
 
 export default RiskFormModal;
+

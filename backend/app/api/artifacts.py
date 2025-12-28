@@ -2,7 +2,7 @@ import os
 import logging
 from fastapi import APIRouter, HTTPException, Body
 from typing import List, Union
-from app.core.models import ProjectState, BaseArtifact, Requirement, RiskHazard, RiskCause, RiskHarm, VerificationActivity, VerificationResult, Trace, ArtifactType
+from app.core.models import ProjectState, BaseArtifact, Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult, Trace, ArtifactType
 from app.core.storage import GitStorage
 
 # Configure logging
@@ -132,8 +132,8 @@ def validate_requirement(requirement: Requirement, state: ProjectState) -> None:
                     detail="Top-level requirements cannot have parents."
                 )
 
-@router.post("/{project_name}/artifacts", response_model=Union[Requirement, RiskHazard, RiskCause, RiskHarm, VerificationActivity, VerificationResult, BaseArtifact])
-def create_artifact(project_name: str, artifact: Union[Requirement, RiskHazard, RiskCause, RiskHarm, VerificationActivity, VerificationResult] = Body(...)):
+@router.post("/{project_name}/artifacts", response_model=Union[Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult, BaseArtifact])
+def create_artifact(project_name: str, artifact: Union[Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult] = Body(...)):
     """Create a new artifact in the project."""
     try:
         logger.info(f"Creating artifact in project {project_name}: {artifact.type}")
@@ -160,8 +160,8 @@ def create_artifact(project_name: str, artifact: Union[Requirement, RiskHazard, 
         logger.error(f"Error creating artifact in project {project_name}: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to create artifact")
 
-@router.put("/{project_name}/artifacts/{artifact_id}", response_model=Union[Requirement, RiskHazard, RiskCause, RiskHarm, VerificationActivity, VerificationResult, BaseArtifact])
-def update_artifact(project_name: str, artifact_id: str, artifact: Union[Requirement, RiskHazard, RiskCause, RiskHarm, VerificationActivity, VerificationResult] = Body(...)):
+@router.put("/{project_name}/artifacts/{artifact_id}", response_model=Union[Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult, BaseArtifact])
+def update_artifact(project_name: str, artifact_id: str, artifact: Union[Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult] = Body(...)):
     """Update an existing artifact."""
     try:
         logger.info(f"Updating artifact {artifact_id} in project {project_name}")

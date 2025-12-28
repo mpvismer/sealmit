@@ -137,7 +137,7 @@ describe('RequirementsView', () => {
 
         await waitFor(() => screen.getByText('Requirements: System'));
 
-        fireEvent.click(screen.getByText('+ Add Requirement'));
+        fireEvent.click(screen.getByTitle('Add Requirement'));
 
         // Interact with Mock Modal to trigger save of an orphan
         fireEvent.click(screen.getByText('Save Orphan'));
@@ -157,7 +157,7 @@ describe('RequirementsView', () => {
 
         await waitFor(() => screen.getByText('Requirements: System'));
 
-        fireEvent.click(screen.getByText('+ Add Requirement'));
+        fireEvent.click(screen.getByTitle('Add Requirement'));
 
         // Mock save on backend
         fetch.mockImplementationOnce((url, options) => {

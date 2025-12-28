@@ -1,0 +1,15 @@
+/* FormModal.css */
+.form-modal .standard-form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.form-modal .validation-error {
+    background-color: #fee;
+    color: #c00;
+    padding: 10px;
+    border-radius: 4px;
+    margin-bottom: 10px;
+    border: 1px solid #fcc;
+}

@@ -2,8 +2,9 @@ import os
 import logging
 import git
 import xml.etree.ElementTree as ET
+from datetime import datetime
 from typing import Optional, Dict, List
-from .models import ProjectState, ProjectConfig, BaseArtifact, Trace, ArtifactType, Requirement, RiskHazard, RiskCause, RiskHarm, VerificationActivity, VerificationMethod, RequirementLevel, ProjectSettings
+from .models import ProjectState, ProjectConfig, BaseArtifact, Trace, ArtifactType, Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult, VerificationMethod, RequirementLevel, ProjectSettings
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -102,7 +103,23 @@ class GitStorage:
 
             # Save Traces
             traces_root = ET.Element("Traces")
+            
+            # Identify traces covered by Risk Matrix Artifacts
+            risk_edges = set()
+            for art in state.artifacts.values():
+                if isinstance(art, RiskMatrixArtifact):
+                    if art.cause_id and art.hazard_id:
+                        risk_edges.add((art.cause_id, art.hazard_id, "causes"))
+                    if art.hazard_id and art.harm_id:
+                        risk_edges.add((art.hazard_id, art.harm_id, "causes"))
+
             for trace in state.traces:
+                # specific check: if this trace is implied by risk matrix, don't save it to traces.xml
+                # But only if it is a 'causes' trace between the right types? 
+                # Actually, checking IDs is enough if we trust the IDs are unique.
+                if (trace.source_id, trace.target_id, trace.type.value) in risk_edges:
+                    continue
+                
                 trace_elem = ET.SubElement(traces_root, "Trace")
                 ET.SubElement(trace_elem, "SourceID").text = trace.source_id
                 ET.SubElement(trace_elem, "TargetID").text = trace.target_id
@@ -168,12 +185,23 @@ class GitStorage:
             return "risk_causes.xml"
         elif key == "risk_harm":
             return "risk_harms.xml"
+        elif key == "risk_matrix":
+            return "risk_matrix.xml"
         elif key == "verification_activity":
             return "verification_activities.xml"
+        elif key == "verification_result":
+            return "verification_results.xml"
         return f"{safe_key}.xml"
 
     def _save_artifact_group(self, key: str, artifacts: List[BaseArtifact], categories: List[str]):
-        root = ET.Element("Artifacts")
+        if not artifacts:
+            return
+
+        # Determine common type from the first artifact
+        # (Assuming grouping logic ensures homogeneity of type, which it does)
+        common_type = artifacts[0].type.value
+        
+        root = ET.Element("Artifacts", attrib={"type": common_type})
         
         # Save Categories Definition for this file
         if categories:
@@ -184,7 +212,7 @@ class GitStorage:
         for artifact in artifacts:
             art_elem = ET.SubElement(root, "Artifact")
             ET.SubElement(art_elem, "ID").text = artifact.id
-            ET.SubElement(art_elem, "Type").text = artifact.type.value
+            # Type is now on root, saving redundant Type tag
             ET.SubElement(art_elem, "Title").text = artifact.title
             if artifact.description:
                 ET.SubElement(art_elem, "Description").text = artifact.description
@@ -211,8 +239,6 @@ class GitStorage:
                     ET.SubElement(art_elem, "Severity").text = artifact.severity
                 if artifact.hazard_type:
                     ET.SubElement(art_elem, "HazardType").text = artifact.hazard_type
-                if artifact.hazard_type:
-                    ET.SubElement(art_elem, "HazardType").text = artifact.hazard_type
             elif isinstance(artifact, RiskCause):
                 if artifact.probability:
                     ET.SubElement(art_elem, "Probability").text = artifact.probability
@@ -221,6 +247,12 @@ class GitStorage:
                     ET.SubElement(art_elem, "Severity").text = artifact.severity
                 if artifact.clinical_rationale:
                     ET.SubElement(art_elem, "ClinicalRationale").text = artifact.clinical_rationale
+            elif isinstance(artifact, RiskMatrixArtifact):
+                ET.SubElement(art_elem, "CauseID").text = artifact.cause_id
+                if artifact.hazard_id:
+                    ET.SubElement(art_elem, "HazardID").text = artifact.hazard_id
+                if artifact.harm_id:
+                    ET.SubElement(art_elem, "HarmID").text = artifact.harm_id
             elif isinstance(artifact, VerificationActivity):
                 ET.SubElement(art_elem, "Method").text = artifact.method.value
                 if artifact.procedure:
@@ -229,6 +261,14 @@ class GitStorage:
                     ET.SubElement(art_elem, "Setup").text = artifact.setup
                 if artifact.configuration:
                     ET.SubElement(art_elem, "Configuration").text = artifact.configuration
+            elif isinstance(artifact, VerificationResult):
+                ET.SubElement(art_elem, "Verdict").text = artifact.verdict
+                if artifact.evidence:
+                    ET.SubElement(art_elem, "Evidence").text = artifact.evidence
+                if artifact.executed_by:
+                    ET.SubElement(art_elem, "ExecutedBy").text = artifact.executed_by
+                if artifact.executed_at:
+                    ET.SubElement(art_elem, "ExecutedAt").text = artifact.executed_at.isoformat()
 
         tree = ET.ElementTree(root)
         ET.indent(tree, space="  ", level=0)
@@ -360,13 +400,37 @@ class GitStorage:
                             # Check if it's a group file or single artifact
                             if root.tag == "Artifacts":
                                 # Group file
+                                # Get default type from root attribute
+                                default_type = root.attrib.get("type")
+                                
                                 for art_elem in root.findall("Artifact"):
-                                    self._parse_artifact_element(art_elem, artifacts)
+                                    self._parse_artifact_element(art_elem, artifacts, default_type)
                             elif root.tag == "Artifact":
                                 # Single artifact (legacy)
                                 self._parse_artifact_element(root, artifacts)
                         except Exception as e:
                             logger.error(f"Error loading file {filename}: {e}")
+
+
+            # Synthesize Traces from RiskMatrixArtifacts
+            for art in artifacts.values():
+                if isinstance(art, RiskMatrixArtifact):
+                    # Cause -> Hazard
+                    if art.cause_id and art.hazard_id:
+                        traces.append(Trace(
+                            source_id=art.cause_id,
+                            target_id=art.hazard_id,
+                            type="causes",
+                            description="Synthesized from Risk Matrix"
+                        ))
+                    # Hazard -> Harm
+                    if art.hazard_id and art.harm_id:
+                        traces.append(Trace(
+                            source_id=art.hazard_id,
+                            target_id=art.harm_id,
+                            type="causes",
+                            description="Synthesized from Risk Matrix"
+                        ))
 
             logger.info(f"Successfully loaded project with {len(artifacts)} artifacts and {len(traces)} traces")
             return ProjectState(config=config, artifacts=artifacts, traces=traces)
@@ -374,8 +438,15 @@ class GitStorage:
             logger.error(f"Failed to load project: {str(e)}")
             raise
 
-    def _parse_artifact_element(self, elem: ET.Element, artifacts: Dict):
-        art_type = ArtifactType(elem.find("Type").text)
+    def _parse_artifact_element(self, elem: ET.Element, artifacts: Dict, default_type: str = None):
+        type_elem = elem.find("Type")
+        type_str = type_elem.text if type_elem is not None else default_type
+        
+        if not type_str:
+            logger.warning(f"Artifact {elem.find('ID').text} has no type information, skipping.")
+            return
+
+        art_type = ArtifactType(type_str)
         art_id = elem.find("ID").text
         title = elem.find("Title").text
         desc = elem.find("Description").text if elem.find("Description") is not None else None
@@ -426,6 +497,14 @@ class GitStorage:
                 severity=elem.find("Severity").text if elem.find("Severity") is not None else None,
                 clinical_rationale=elem.find("ClinicalRationale").text if elem.find("ClinicalRationale") is not None else None
             )
+
+        elif art_type == ArtifactType.RISK_MATRIX:
+            artifacts[art_id] = RiskMatrixArtifact(
+                id=art_id, title=title, description=desc, category=category,
+                cause_id=elem.find("CauseID").text,
+                hazard_id=elem.find("HazardID").text if elem.find("HazardID") is not None else None,
+                harm_id=elem.find("HarmID").text if elem.find("HarmID") is not None else None
+            )
         elif art_type == ArtifactType.VERIFICATION_ACTIVITY:
             artifacts[art_id] = VerificationActivity(
                 id=art_id, title=title, description=desc, category=category,
@@ -433,6 +512,14 @@ class GitStorage:
                 procedure=elem.find("Procedure").text if elem.find("Procedure") is not None else None,
                 setup=elem.find("Setup").text if elem.find("Setup") is not None else None,
                 configuration=elem.find("Configuration").text if elem.find("Configuration") is not None else None
+            )
+        elif art_type == ArtifactType.VERIFICATION_RESULT:
+            artifacts[art_id] = VerificationResult(
+                id=art_id, title=title, description=desc, category=category,
+                verdict=elem.find("Verdict").text,
+                evidence=elem.find("Evidence").text if elem.find("Evidence") is not None else None,
+                executed_by=elem.find("ExecutedBy").text if elem.find("ExecutedBy") is not None else None,
+                executed_at=datetime.fromisoformat(elem.find("ExecutedAt").text) if elem.find("ExecutedAt") is not None else datetime.now()
             )
 
     def commit(self, message: str):

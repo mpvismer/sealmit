@@ -11,6 +11,7 @@ function ProjectDashboard() {
     const { projectName } = useParams();
     const [projectData, setProjectData] = useState(null);
     const [requirementsExpanded, setRequirementsExpanded] = useState(true);
+    const [risksExpanded, setRisksExpanded] = useState(true);
     const location = useLocation();
 
     useEffect(() => {
@@ -59,7 +60,6 @@ function ProjectDashboard() {
     const { roots, getChildren } = buildLevelTree(normalizedLevels);
 
     // Recursive render helper
-    // Recursive render helper
     const renderLevelNode = (level) => {
         const children = getChildren(level.id);
         const isActive = location.pathname.includes(`/requirements/${encodeURIComponent(level.name)}`);
@@ -83,6 +83,7 @@ function ProjectDashboard() {
     };
 
     const isRequirementsActive = location.pathname.includes('requirements');
+    const isRisksActive = location.pathname.includes('risks');
 
     return (
         <div className="dashboard-container">
@@ -110,7 +111,56 @@ function ProjectDashboard() {
                         )}
                     </div>
 
-                    <Link to={`/project/${projectName}/risks`} className={location.pathname.includes('risks') ? 'active' : ''}>Risk Management</Link>
+                    {/* Expandable Risk Tree */}
+                    <div className="nav-tree-item">
+                        <div className={`nav-tree-parent ${isRisksActive ? 'active' : ''}`}>
+                            <button
+                                className="nav-tree-toggle"
+                                onClick={() => setRisksExpanded(!risksExpanded)}
+                                aria-label={risksExpanded ? 'Collapse risk management' : 'Expand risk management'}
+                            >
+                                {risksExpanded ? '▼' : '▶'}
+                            </button>
+                            <span className="nav-tree-label">Risk Management</span>
+                        </div>
+                        {risksExpanded && (
+                            <ul className="nav-tree-root">
+                                <li className="nav-tree-item">
+                                    <Link
+                                        to={`/project/${projectName}/risks/matrix`}
+                                        className={`nav-tree-link ${location.pathname.endsWith('/risks/matrix') || location.pathname.endsWith('/risks') ? 'active' : ''}`}
+                                    >
+                                        Risk Matrix (CMT)
+                                    </Link>
+                                </li>
+                                <li className="nav-tree-item">
+                                    <Link
+                                        to={`/project/${projectName}/risks/hazards`}
+                                        className={`nav-tree-link ${location.pathname.includes('/risks/hazards') ? 'active' : ''}`}
+                                    >
+                                        Hazardous Situations
+                                    </Link>
+                                </li>
+                                <li className="nav-tree-item">
+                                    <Link
+                                        to={`/project/${projectName}/risks/causes`}
+                                        className={`nav-tree-link ${location.pathname.includes('/risks/causes') ? 'active' : ''}`}
+                                    >
+                                        Causes
+                                    </Link>
+                                </li>
+                                <li className="nav-tree-item">
+                                    <Link
+                                        to={`/project/${projectName}/risks/harms`}
+                                        className={`nav-tree-link ${location.pathname.includes('/risks/harms') ? 'active' : ''}`}
+                                    >
+                                        Harms
+                                    </Link>
+                                </li>
+                            </ul>
+                        )}
+                    </div>
+
                     <Link to={`/project/${projectName}/verification`} className={location.pathname.includes('verification') ? 'active' : ''}>Verification</Link>
                     <Link to={`/project/${projectName}/settings`} className={location.pathname.includes('settings') ? 'active' : ''}>Settings</Link>
                 </nav>
@@ -126,7 +176,14 @@ function ProjectDashboard() {
                         </div>
                     } />
                     <Route path="requirements/:levelName" element={<RequirementsView />} />
-                    <Route path="risks" element={<RiskView />} />
+
+                    {/* Risk Management Routes */}
+                    <Route path="risks" element={<RiskView view="matrix" />} />
+                    <Route path="risks/matrix" element={<RiskView view="matrix" />} />
+                    <Route path="risks/hazards" element={<RiskView view="hazards" />} />
+                    <Route path="risks/causes" element={<RiskView view="causes" />} />
+                    <Route path="risks/harms" element={<RiskView view="harms" />} />
+
                     <Route path="verification" element={<VerificationView />} />
                     <Route path="settings" element={<ProjectSettings />} />
                 </Routes>

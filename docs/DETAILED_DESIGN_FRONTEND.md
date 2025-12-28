@@ -63,6 +63,11 @@ frontend/
 │   │   └── settings/        # Project settings
 │   │       ├── ProjectSettings.jsx
 │   │       └── ProjectSettings.css
+│   ├── components/common/   # Reusable common components
+│   │   ├── TracePicker.jsx  # Artifact selection and linking
+│   │   ├── TracePicker.css
+│   │   ├── FormModal.jsx    # Standardized form modal wrapper
+│   │   └── FormModal.css
 │   ├── tests/               # Integration tests
 │   └── main.jsx             # Application entry point
 ├── public/                  # Static assets
@@ -256,9 +261,32 @@ useEffect(() => {
 
 **Styling**: Sidebar layout with main content area.
 
----
+#### 5.4.1 TracePicker
+Reusable component for selecting and linking artifacts.
+- **File**: `src/components/common/TracePicker.jsx`
+- **Props**: `selectedArtifacts`, `onSelect`, `artifactType`
+- **Styles**: `src/components/common/TracePicker.css`
 
-### 5.4 RequirementsView Component
+
+#### 5.4.2 Modal
+Reusable modal component for generic dialogs.
+- **File**: `src/components/common/Modal.jsx`
+- **Props**: `title`, `onClose`, `children`, `footer`
+- **Styles**: `src/components/common/Modal.css`
+
+#### 5.4.3 FormModal
+Reusable standardized wrapper for modal forms, built on top of `Modal`.
+- **File**: `src/components/common/FormModal.jsx`
+- **Purpose**: Standardization of form layouts, dirty state checking, and "Unsaved Changes" protection.
+- **Features**: 
+  - Standardized "Save" and "Cancel" buttons in footer.
+  - Integration with React Router `useBlocker` to prevent accidental navigation when dirty.
+  - "Unsaved Changes" confirmation dialog.
+  - Support for custom footers (e.g., for Wizards).
+- **Props**: `title`, `onClose`, `onSave`, `isDirty`, `submitLabel`, `customFooter`, `formId`.
+
+
+### 5.5 RequirementsView Component
 
 **File**: `src/pages/requirements/RequirementsView.jsx`
 
@@ -300,11 +328,13 @@ useEffect(() => {
 - **CRUD Operations**: Create, Read, Update, Delete
 - **Delete with Confirmation**: "Are you sure?" dialog before deletion
 - **Traceability**: Display parent/child relationships
+- **Risk Mitigation**: TracePicker for linking requirements to risks (Hazards/Causes)
 
 **UI Elements**:
 - **Requirements Tree**: Recursive `RequirementTreeNode` components
 - **Buttons**: Edit (Pen), Delete (Trash Can)
-- **Forms**: Add/Edit Requirement modal/form
+- **Forms**: Add/Edit Requirement modal/form with TracePicker
+- **TracePicker**: Chips-based selection for linked artifacts
 
 **Styling**: Single-column layout (sidebar moved to Dashboard).
 
@@ -346,7 +376,28 @@ useEffect(() => {
 - **Create Forms**: Separate forms for hazards and causes
 - **Trace Display**: Show CAUSES traces linking causes to hazards
 
-**Styling**: Two-column layout for hazards and causes.
+**State**:
+```jsx
+const [activeTab, setActiveTab] = useState('matrix'); // 'matrix', 'hazards', 'causes', 'harms'
+const [hazards, setHazards] = useState([]); // Computed from artifacts
+const [causes, setCauses] = useState([]);   // Computed from artifacts
+const [harms, setHarms] = useState([]);     // Computed from artifacts
+```
+
+**UI Elements**:
+- **Matrix Tab (CMT)**: Combined Mitigation Table. Displays Cause (P1), Hazardous Situation (P2), Effect / Harm, and linked Mitigations.
+- **RiskEntryModal**: A 3-step wizard (Cause -> Hazard -> Harm) for creating fully linked risk chains in a single workflow.
+- **Hazards Tab**: List view for Hazardous Situations (similar to Requirements tree).
+- **Causes Tab**: List view for Causes.
+- **Harms Tab**: List view for Harms (Severity, Clinical Rationale).
+- **Modal Forms**: Uses `RiskFormModal` with `TracePicker` for trace management.
+- **Editable IDs**: Forms include an "ID" field allowing users to define or rename the Unique ID.
+- **Header Actions**: "Add" buttons are placed *before* the section title, styled as icon-only `+` buttons.
+- **Modal Forms**: Uses `RiskFormModal` with `TracePicker` for trace management.
+- **Fields**: Hazard Type, Severity, P2 (Probability of Harm).
+- **Notes Handling**: The `description` field is used to store "Notes", and is exposed via a collapsible toggle in the UI (same pattern as Requirements).
+
+**Styling**: Tabbed interface with grid layout for cards and table for matrix.
 
 ---
 
@@ -358,8 +409,14 @@ useEffect(() => {
 
 **State**:
 ```jsx
+**State**:
+```jsx
 const [verifications, setVerifications] = useState([]);
-const [showCreateForm, setShowCreateForm] = useState(false);
+const [showForm, setShowForm] = useState(false);
+const [newVerification, setNewVerification] = useState({
+  // ... fields including trace_ids
+});
+```
 const [newVerification, setNewVerification] = useState({
   title: '',
   description: '',
@@ -384,8 +441,8 @@ useEffect(() => {
 **UI Elements**:
 - **Verification List**: Cards for each verification activity
 - **Method Badge**: Visual indicator for TEST/ANALYSIS/REVIEW
-- **Pass/Fail Status**: Color-coded status indicator
-- **Create Form**: Fields for all verification properties
+- **Pass/Fail Status**: Derived from latest Verification Result.
+- **Create Form**: Fields for all verification properties + TracePicker for Requirements.
 - **Trace Display**: Show VERIFIES traces to requirements
 
 **Styling**: Card-based layout with status colors.
@@ -768,13 +825,17 @@ The following components are **fully implemented** and align with REQUIREMENTS.m
 - **Requirements**: FR-TRC-001 through FR-TRC-005
 
 #### RiskView Component
-- ✅ Hazards listing
-- ✅ Causes listing
-- ✅ Create hazard form
-- ✅ Create cause form
-- ✅ Severity and probability display
-- **API integration**:
-- **Requirements**: FR-RISK-001 through FR-RISK-007, FR-UI-004, FR-UI-005
+- ✅ Tabbed Interface: Matrix, Hazards, Causes, Harms
+- ✅ Combined Mitigation Table (CMT) Logic
+- ✅ Hazards listing and management
+- ✅ Causes listing and management
+- ✅ Harms listing and management (Severity, Clinical Rationale)
+- ✅ Editable Unique IDs for all risk artifacts
+- **Requirements**: FR-RISK-001 through FR-RISK-014, FR-ART-001
+- ✅ Causes listing and management
+- ✅ Hazard Type and Notes fields
+- ✅ TracePicker integration for links
+- **Requirements**: FR-RISK-001 through FR-RISK-012, FR-UI-004, FR-UI-005
 
 #### RiskDetailsModal Component
 - ✅ Modal for viewing Hazard/Cause details
@@ -792,12 +853,12 @@ The following components are **fully implemented** and align with REQUIREMENTS.m
     - **EXECUTES**: Auto-link Result -> Activity on creation
 - **Requirements**: FR-VER-001 through FR-VER-015, FR-UI-004, FR-UI-005
 
-#### Assistant Component
-- ✅ Floating chat interface
-- ✅ Toggle open/close
-- ✅ Message history display
-- ✅ Chat input and send
-- ✅ API integration (placeholder)
+#### ProjectSettings Component
+- ✅ Traceability Rules (Single Parent, Orphan Prevention)
+- ✅ Requirement Levels Management
+- ✅ Artifact Categories Management
+- ✅ Hazard Types Management
+- **Requirements**: FR-ADM-001, FR-RISK-002
 - **Requirements**: FR-AI-001, FR-AI-002 (partial), FR-AI-005
 
 ### 14.2 ⏳ Planned (Advanced Features)
@@ -1008,5 +1069,5 @@ export default ComponentName;
 - [React Router Documentation](https://reactrouter.com/)
 - [Vite Documentation](https://vite.dev/)
 - [ESLint React Plugin](https://github.com/jsx-eslint/eslint-plugin-react)
-- [REQUIREMENTS.md](file:///c:/projects/sealmit/REQUIREMENTS.md) - System requirements
-- [ARCHITECTURE.md](file:///c:/projects/sealmit/ARCHITECTURE.md) - System architecture
+- [REQUIREMENTS.md](REQUIREMENTS.md) - System requirements
+- [ARCHITECTURE.md](ARCHITECTURE.md) - System architecture

@@ -226,17 +226,37 @@ classDiagram
     
     class RiskHazard {
         +String severity
+        +String p2
+        +String hazard_type
     }
     
     class RiskCause {
         +String probability
+    }
+
+    class RiskHarm {
+        +String severity
+        +String clinical_rationale
+    }
+
+    class RiskMatrixArtifact {
+        +String cause_id
+        +String hazard_id
+        +String harm_id
     }
     
     class VerificationActivity {
         +VerificationMethod method
         +String procedure
         +String setup
-        +Boolean passed
+        +String configuration
+    }
+
+    class VerificationResult {
+        +String verdict
+        +String evidence
+        +String executed_by
+        +DateTime executed_at
     }
     
     class Trace {
@@ -274,7 +294,10 @@ classDiagram
     BaseArtifact <|-- Requirement
     BaseArtifact <|-- RiskHazard
     BaseArtifact <|-- RiskCause
+    BaseArtifact <|-- RiskHarm
+    BaseArtifact <|-- RiskMatrixArtifact
     BaseArtifact <|-- VerificationActivity
+    BaseArtifact <|-- VerificationResult
     ProjectState --> ProjectConfig
     ProjectState --> BaseArtifact
     ProjectState --> Trace
@@ -390,14 +413,15 @@ graph TB
     end
     
     subgraph "Requirement Trace Options"
-        REQ -->|Option 1| COMBO[Cause-Hazard
-Combination]
-        REQ -->|Option 2| CAUSE
-        REQ -->|Option 3| HAZ
+        REQ -->|MITIGATES| CAUSE
+        REQ -->|MITIGATES| HAZ
     end
     
-    COMBO -.->|Specific| CAUSE
-    COMBO -.->|Specific| HAZ
+    subgraph "CMT Logic"
+        CMT[Combined Mitigation Table]
+        CMT -- "Union of Traces" --> CAUSE
+        CMT -- "Union of Traces" --> HAZ
+    end
 ```
 
 **Trace Patterns**:
@@ -445,7 +469,8 @@ projects_data/
 └── {project_name}/
     ├── .git/                    # Git repository
     ├── project.xml              # Project configuration
-    ├── traces.xml               # All trace relationships
+    ├── traces.xml               # General trace relationships
+    ├── risk_matrix.xml          # Risk Matrix (Cause-Hazard-Harm) relationships
     ├── artifacts/               # Artifact storage
     │   ├── {uuid-1}.xml
     │   ├── {uuid-2}.xml

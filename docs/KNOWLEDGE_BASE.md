@@ -7,8 +7,8 @@
 ### Key Features
 
 - **Multi-level Requirements Management**: Hierarchical requirements with parent-child relationships and configurable levels (User, System, Performance, etc.)
-- **Risk Management**: Comprehensive risk tracking with hazards, causes, severity, and probability assessments
-- **Verification Activities**: Support for diverse verification methods (Test, Analysis, Review) with detailed procedures and results
+- **Risk Management**: Detailed risk model separating "Hazardous Situations" and "Causes". Includes a Combined Mitigation Table (CMT) view for analyzing the relationships between hazards, causes, and their mitigating requirements.
+- **Verification Activities**: Support for diverse verification methods (Test, Analysis, Review) with detailed procedures, setups, and configurations. Separation of Verification Plan (Activity) and Verification Result.
 - **Full Traceability**: Trace relationships between artifacts (satisfies, verifies, mitigates, causes)
 - **Git-based Version Control**: All project data stored in XML format with full Git revision history
 - **Multi-User Collaboration**: Conflict detection, resolution, and draft management
@@ -135,17 +135,20 @@ classDiagram
     
     class RiskHazard {
         +String severity
+        +String hazard_type
+        +String notes
     }
     
     class RiskCause {
         +String probability
+        +String notes
     }
     
     class VerificationActivity {
         +VerificationMethod method
         +String procedure
         +String setup
-        +Boolean passed
+        +String configuration
     }
     
     class Trace {
@@ -193,17 +196,19 @@ classDiagram
 |------------|-------------|
 | **SATISFIES** | A design/implementation satisfies a requirement |
 | **VERIFIES** | A verification activity verifies a requirement/design |
-| **MITIGATES** | A control mitigates a risk |
+| **MITIGATES** | A requirement mitigates a risk (Hazard or Cause) |
 | **CAUSES** | A cause leads to a hazard |
+| **EXECUTES** | A verification result executes a verification activity |
 
 ### Artifact Types
 
 | Artifact Type | Description | Key Fields |
 |---------------|-------------|------------|
 | **REQUIREMENT** | System requirement at any level | level, parent_id |
-| **RISK_HAZARD** | Identified hazard or risk | severity |
-| **RISK_CAUSE** | Cause of a risk/hazard | probability |
-| **VERIFICATION_ACTIVITY** | Test, analysis, or review | method, procedure, setup, passed |
+| **RISK_HAZARD** | Identified hazardous situation | severity, hazard_type, notes |
+| **RISK_CAUSE** | Cause of a risk/hazard | probability, notes |
+| **VERIFICATION_ACTIVITY** | Test, analysis, or review | method, procedure, setup, configuration |
+| **VERIFICATION_RESULT** | Execution result of an activity | verdict, evidence, executed_at |
 
 ---
 

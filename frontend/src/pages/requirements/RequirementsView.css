@@ -7,20 +7,44 @@
 .view-header {
     margin-bottom: 20px;
     display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
+    gap: 15px;
 }
 
-.header-left h2 {
+.add-icon-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background-color: #28a745;
+    color: white;
+    font-size: 24px;
+    line-height: 1;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s, transform 0.1s;
+    padding-bottom: 4px;
+    /* Optical center adjustment for + sign */
+    flex-shrink: 0;
+}
+
+.add-icon-btn:hover {
+    background-color: #218838;
+    transform: scale(1.05);
+}
+
+.header-text {
+    flex: 1;
+}
+
+.header-text h2 {
     margin: 0 0 8px 0;
     color: #2c3e50;
 }
 
-.view-description {
-    color: #666;
-    margin: 0;
-    font-size: 0.95rem;
-}
+
 
 /* Tree View */
 .tree-view {
@@ -215,134 +239,4 @@
     border-radius: 4px;
     margin-right: 4px;
     font-size: 0.8rem;
-}
-
-/* Form Styles */
-.add-form {
-    background: white;
-    padding: 24px;
-    border-radius: 8px;
-    margin-bottom: 24px;
-    border: 1px solid #e0e0e0;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-}
-
-.add-form h3 {
-    margin: 0 0 20px 0;
-    color: #2c3e50;
-}
-
-.form-group {
-    margin-bottom: 16px;
-}
-
-.form-group label {
-    display: block;
-    margin-bottom: 6px;
-    font-weight: 600;
-    color: #495057;
-    font-size: 0.9rem;
-}
-
-.form-group input,
-.form-group select,
-.form-group textarea {
-    width: 100%;
-    padding: 10px 12px;
-    border: 1px solid #ced4da;
-    border-radius: 4px;
-    font-size: 0.95rem;
-    font-family: inherit;
-}
-
-.form-group input:focus,
-.form-group select:focus,
-.form-group textarea:focus {
-    outline: none;
-    border-color: #80bdff;
-    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, .25);
-}
-
-.form-row {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-}
-
-.parent-select {
-    min-height: 120px;
-}
-
-.hint {
-    color: #6c757d;
-    font-size: 0.85rem;
-    font-weight: normal;
-}
-
-.form-actions {
-    display: flex;
-    gap: 12px;
-    margin-top: 20px;
-}
-
-.submit-btn {
-    background: #007bff;
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: 600;
-    transition: background 0.2s;
-}
-
-.submit-btn:hover {
-    background: #0056b3;
-}
-
-.cancel-btn {
-    background: #6c757d;
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: 600;
-    transition: background 0.2s;
-}
-
-.cancel-btn:hover {
-    background: #5a6268;
-}
-
-.add-btn {
-    background: #28a745;
-    color: white;
-    border: none;
-    padding: 10px 20px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: 600;
-    transition: background 0.2s;
-}
-
-.add-btn:hover {
-    background: #218838;
-}
-
-/* Messages */
-.error-message {
-    background: #f8d7da;
-    color: #721c24;
-    padding: 12px 16px;
-    border-radius: 4px;
-    margin-bottom: 20px;
-    border: 1px solid #f5c6cb;
-}
-
-.empty-state {
-    text-align: center;
-    padding: 40px;
-    color: #6c757d;
-    font-style: italic;
 }

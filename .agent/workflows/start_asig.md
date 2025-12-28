@@ -9,5 +9,5 @@ description: Start ASIG server (Combined Backend + Frontend)
 cd frontend
 npm run build
 cd ../backend
-uv run python asig_server.py
+uv run python runners/asig_server.py
 ```

@@ -60,6 +60,7 @@ class TraceType(str, Enum):
     VERIFIES = "verifies"      # Verification verifies requirement
     MITIGATES = "mitigates"    # Control mitigates risk
     CAUSES = "causes"          # Cause leads to hazard
+    EXECUTES = "executes"      # Verification Result executes Verification Activity
 ```
 
 **Usage**: Defines valid trace relationship types between artifacts.
@@ -70,7 +71,10 @@ class ArtifactType(str, Enum):
     REQUIREMENT = "requirement"
     RISK_HAZARD = "risk_hazard"
     RISK_CAUSE = "risk_cause"
+    RISK_HARM = "risk_harm"
+    RISK_MATRIX = "risk_matrix"
     VERIFICATION_ACTIVITY = "verification_activity"
+    VERIFICATION_RESULT = "verification_result"
 ```
 
 **Usage**: Discriminator for artifact polymorphism.
@@ -150,6 +154,8 @@ class Requirement(BaseArtifact):
 class RiskHazard(BaseArtifact):
     type: ArtifactType = ArtifactType.RISK_HAZARD
     severity: Optional[str] = None    # e.g., "Catastrophic", "Critical", "Marginal"
+    p2: Optional[str] = None          # Probability of Hazard -> Harm
+    hazard_type: Optional[str] = None # e.g., "Electrical", "Mechanical"
 ```
 
 **Purpose**: Represents an identified hazard or risk.
@@ -169,6 +175,33 @@ class RiskCause(BaseArtifact):
 
 **Traceability**: Use CAUSES trace to link to RiskHazard.
 
+#### RiskHarm
+```python
+class RiskHarm(BaseArtifact):
+    type: ArtifactType = ArtifactType.RISK_HARM
+    severity: Optional[str] = None
+    clinical_rationale: Optional[str] = None
+```
+
+**Purpose**: Represents a potential harm resulting from a hazardous situation.
+
+**Fields**:
+- `severity`: Severity of the harm (e.g., S1, S2).
+- `clinical_rationale`: Medical/Clinical explanation of the harm.
+
+#### RiskMatrixArtifact
+```python
+class RiskMatrixArtifact(BaseArtifact):
+    type: ArtifactType = ArtifactType.RISK_MATRIX
+    cause_id: str
+    hazard_id: Optional[str] = None
+    harm_id: Optional[str] = None
+```
+
+**Purpose**: Represents a row in the Risk Matrix, linking Cause -> Hazard -> Harm.
+
+**Storage**: Stored in `risk_matrix.xml`.
+
 #### VerificationActivity
 ```python
 class VerificationActivity(BaseArtifact):
@@ -177,16 +210,28 @@ class VerificationActivity(BaseArtifact):
     procedure: Optional[str] # Test procedure or analysis method
     setup: Optional[str] # Test setup or configuration
     configuration: Optional[str]  # Hardware/Software config
-    # passed: bool  <-- DEPRECATED/MOVED to VerificationResult (plan vs execution)
 ```
 
 **Purpose**: Represents a verification activity (test, analysis, or review).
 
 **Workflow**:
 1. Create verification activity with procedure and setup
-2. Execute verification
-3. Update `passed` field with result
-4. Create VERIFIES trace to requirement
+2. Execute verification by creating a `VerificationResult`
+3. Trace `VerificationResult` to `VerificationActivity` via `EXECUTES` link
+
+#### VerificationResult
+```python
+class VerificationResult(BaseArtifact):
+    type: ArtifactType = ArtifactType.VERIFICATION_RESULT
+    verdict: str # "Pass", "Fail", "Inconclusive"
+    evidence: Optional[str] = None # Logs, screenshots, file paths
+    executed_by: Optional[str] = None # User who executed the test
+    executed_at: datetime # Timestamp of execution (default: now)
+```
+
+**Purpose**: Records the outcome of a single execution of a Verification Activity.
+
+**Traceability**: Use EXECUTES trace to link to VerificationActivity.
 
 ### 3.4 Project Models
 
@@ -215,7 +260,8 @@ class ProjectConfig(BaseModel):
     levels: List[RequirementLevel]
     categories: Dict[str, List[str]]
     settings: ProjectSettings
-    risk_matrix: Dict[str, Any] = {}  # Risk assessment configuration
+    risk_matrix: Dict[str, Any] = {}
+    hazard_types: List[str] = ["Electrical", "Mechanical", "Chemical", "Software", "General"]
 ```
 
 **Purpose**: Project-wide configuration and settings.
@@ -280,35 +326,34 @@ def save_draft(self, state: ProjectState):
 **Process**:
 1. Serialize `ProjectConfig` to `project.xml`
 2. Serialize each artifact to `artifacts/{uuid}.xml`
-3. Serialize all traces to `traces.xml`
-4. Write files to disk (no Git commit)
+3. Serialize `RiskMatrixArtifact`s to `risk_matrix.xml`
+4. Serialize all other traces to `traces.xml`
+5. Write files to disk (no Git commit)
 
 **XML Serialization**:
 - Uses `xml.etree.ElementTree` for XML generation
 - UTF-8 encoding with XML declaration
 - Pretty-printed for readability
 
-##### `_save_artifact(artifact: BaseArtifact)`
-```python
-def _save_artifact(self, artifact: BaseArtifact):
-    """Save a single artifact to XML file."""
-```
+##### `_save_artifact_group(key: str, artifacts: List[BaseArtifact], categories: List[str])`
 
-**File Naming**: `artifacts/{artifact.id}.xml`
+**File Naming**: `artifacts/{group_name}.xml` (e.g., `requirements_user.xml`, `risk_hazards.xml`, `verification_results.xml`)
 
 **XML Structure**:
 ```xml
-<Artifact>
-  <ID>uuid</ID>
-  <Type>requirement</Type>
-  <Title>...</Title>
-  <Description>...</Description>
-  <CreatedAt>2025-11-29T12:00:00</CreatedAt>
-  <UpdatedAt>2025-11-29T12:00:00</UpdatedAt>
-  <!-- Type-specific fields -->
-  <LevelID>level-id</LevelID>
-  <ParentID>parent-uuid</ParentID>
-</Artifact>
+<Artifacts type="requirement">
+  <Categories>...</Categories>
+  <Artifact>
+    <ID>uuid</ID>
+    <!-- Type is inherited from root -->
+    <Title>...</Title>
+    <Description>...</Description>
+    <!-- Type-specific fields -->
+    <Level>User</Level>
+    <GroupingID>lvl_user</GroupingID>
+    <ParentID>parent-uuid</ParentID>
+  </Artifact>
+</Artifacts>
 ```
 
 ##### `load_project()`
@@ -324,7 +369,8 @@ def load_project(self) -> ProjectState:
 4. Reconstruct `ProjectState`
 
 **Polymorphic Deserialization**:
-- Read `<Type>` element to determine artifact class
+- Read `type` attribute from root `<Artifacts>` element
+- If missing (legacy), read `<Type>` child element from each `<Artifact>`
 - Instantiate appropriate subclass (Requirement, RiskHazard, etc.)
 - Populate type-specific fields
 
@@ -407,19 +453,18 @@ def checkout(self, commit_hash: str):
 </Traces>
 ```
 
-#### Artifact (Requirement Example)
+#### Artifact Group (Requirement Example)
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
-<Artifact>
-  <ID>uuid</ID>
-  <Type>requirement</Type>
-  <Title>System shall respond within 2 seconds</Title>
-  <Description>Performance requirement for API</Description>
-  <CreatedAt>2025-11-29T10:00:00</CreatedAt>
-  <UpdatedAt>2025-11-29T12:00:00</UpdatedAt>
-  <LevelID>performance-level-id</LevelID>
-  <ParentID>parent-uuid</ParentID>
-</Artifact>
+<Artifacts type="requirement">
+  <Artifact>
+    <ID>uuid</ID>
+    <Title>System shall respond within 2 seconds</Title>
+    <Description>Performance requirement for API</Description>
+    <LevelID>performance-level-id</LevelID>
+    <ParentID>parent-uuid</ParentID>
+  </Artifact>
+</Artifacts>
 ```
 
 ---
@@ -568,8 +613,11 @@ Content-Type: application/json
 def update_artifact(project_name: str, artifact_id: str, artifact: ...):
     # Load project state
     # Validate artifact exists
-    # Validate ID match
-    # Update artifact in state
+    # Check for Renaming (ID change):
+        # Validate new ID is unique
+        # Update ID in state.artifacts (del old, add new)
+        # Update all Traces referencing old ID (source_id or target_id)
+    # Update artifact fields
     # Save draft
 ```
 

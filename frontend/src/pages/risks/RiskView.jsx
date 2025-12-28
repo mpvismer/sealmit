@@ -1,23 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
+import RiskFormModal from './RiskFormModal';
+import RiskEntryModal from './RiskEntryModal';
 import './RiskView.css';
-import RiskDetailsModal from './RiskDetailsModal';
 
-function RiskView() {
+function RiskView({ view = 'matrix' }) {
     const { projectName } = useParams();
     const [artifacts, setArtifacts] = useState({});
     const [config, setConfig] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [editingHazardId, setEditingHazardId] = useState(null);
-    const [editingCauseId, setEditingCauseId] = useState(null);
-    const [showHazardForm, setShowHazardForm] = useState(false);
-    const [showCauseForm, setShowCauseForm] = useState(false);
     const [traces, setTraces] = useState([]);
-    const [selectedArtifact, setSelectedArtifact] = useState(null);
+    const [loading, setLoading] = useState(true);
 
-    // Form States
-    const [newHazard, setNewHazard] = useState({ title: '', description: '', severity: 'Medium', category: '' });
-    const [newCause, setNewCause] = useState({ title: '', description: '', probability: 'Medium', category: '' });
+    // Modal State
+    const [showModal, setShowModal] = useState(false);
+    const [modalType, setModalType] = useState('risk_hazard');
+    const [editingArtifact, setEditingArtifact] = useState(null);
+    const [showEntryModal, setShowEntryModal] = useState(false);
 
     const fetchArtifacts = () => {
         setLoading(true);
@@ -26,9 +24,7 @@ function RiskView() {
             .then(data => {
                 setArtifacts(data.artifacts);
                 setConfig(data.config);
-                // Ensure traces are stored if returned, or we need to handle them. 
-                // Currently RiskView doesn't use traces state, I should add it.
-                if (data.traces) setTraces(data.traces);
+                setTraces(data.traces || []);
                 setLoading(false);
             })
             .catch(err => {
@@ -41,258 +37,427 @@ function RiskView() {
         fetchArtifacts();
     }, [projectName]);
 
-    const saveArtifact = async (type, data, id = null) => {
-        const payload = { type, ...data };
+    // Data Processing
+    const hazards = useMemo(() => Object.values(artifacts).filter(a => a.type === 'risk_hazard'), [artifacts]);
+    const causes = useMemo(() => Object.values(artifacts).filter(a => a.type === 'risk_cause'), [artifacts]);
+    const harms = useMemo(() => Object.values(artifacts).filter(a => a.type === 'risk_harm'), [artifacts]);
+
+    // Combined Mitigation Table Data
+    const cmtData = useMemo(() => {
+        const rows = [];
+
+        // Helper to find mitigations (Requirements)
+        function getMitigations(artifactIds) {
+            const mitigationIds = new Set();
+            const validIds = artifactIds.filter(id => id);
+
+            traces.forEach(t => {
+                // Req -> Mitigates -> Target
+                if (validIds.includes(t.target_id) && artifacts[t.source_id]?.type === 'requirement') {
+                    mitigationIds.add(t.source_id);
+                }
+            });
+
+            return Array.from(mitigationIds).map(id => artifacts[id]);
+        }
+
+        // 1. Hazard-driven pairs
+        hazards.forEach(h => {
+            // Find linked causes
+            const linkedCauseIds = traces
+                .filter(t => (t.source_id === h.id && artifacts[t.target_id]?.type === 'risk_cause') ||
+                    (t.target_id === h.id && artifacts[t.source_id]?.type === 'risk_cause'))
+                .map(t => t.source_id === h.id ? t.target_id : t.source_id);
+
+            const uniqueCauseIds = [...new Set(linkedCauseIds)];
+            const causeList = uniqueCauseIds.length > 0 ? uniqueCauseIds : [null];
+
+            // Find linked harms (Hazard -> Harm)
+            // Assuming CAUSES trace or MITIGATES? Usually Hazard CAUSES Harm.
+            // Let's look for traces where Source=Hazard, Target=Harm, Type=CAUSES
+            // Or Source=Harm, Target=Hazard, Type=CAUSES (Harm caused by Hazard)
+            const linkedHarmIds = traces
+                .filter(t => (t.source_id === h.id && artifacts[t.target_id]?.type === 'risk_harm') ||
+                    (t.target_id === h.id && artifacts[t.source_id]?.type === 'risk_harm'))
+                .map(t => t.source_id === h.id ? t.target_id : t.source_id);
+
+            const uniqueHarmIds = [...new Set(linkedHarmIds)];
+            const harmList = uniqueHarmIds.length > 0 ? uniqueHarmIds : [null];
+
+            // Cross product Cause x Harm
+            causeList.forEach(cId => {
+                harmList.forEach(harmId => {
+                    const cause = cId ? artifacts[cId] : null;
+                    const harm = harmId ? artifacts[harmId] : null;
+
+                    rows.push({
+                        hazard: h,
+                        cause: cause,
+                        harm: harm,
+                        mitigations: getMitigations([h.id, cId, harmId])
+                    });
+                });
+            });
+        });
+
+        // 2. Orphan Causes (Causes not linked to any hazard)
+        causes.forEach(c => {
+            const hasHazardLink = traces.some(t =>
+                (t.source_id === c.id && artifacts[t.target_id]?.type === 'risk_hazard') ||
+                (t.target_id === c.id && artifacts[t.source_id]?.type === 'risk_hazard')
+            );
+
+            if (!hasHazardLink) {
+                rows.push({ hazard: null, cause: c, harm: null, mitigations: getMitigations([c.id]) });
+            }
+        });
+
+        // 3. Orphan Harms (Harms not linked to any hazard)
+        harms.forEach(harm => {
+            const hasHazardLink = traces.some(t =>
+                (t.source_id === harm.id && artifacts[t.target_id]?.type === 'risk_hazard') ||
+                (t.target_id === harm.id && artifacts[t.source_id]?.type === 'risk_hazard')
+            );
+
+            if (!hasHazardLink) {
+                rows.push({ hazard: null, cause: null, harm: harm, mitigations: getMitigations([harm.id]) });
+            }
+        });
+
+        return rows;
+    }, [hazards, causes, harms, traces, artifacts]);
+
+
+    const handleSave = async (formData) => {
+        const payload = { type: modalType, ...formData };
+        await saveArtifact(payload, editingArtifact ? editingArtifact.id : null);
+        setShowModal(false);
+        setEditingArtifact(null);
+    };
+
+    const saveArtifact = async (payload, id = null, shouldFetch = true) => {
         try {
             const url = id
                 ? `/api/artifacts/${projectName}/artifacts/${id}`
                 : `/api/artifacts/${projectName}/artifacts`;
 
             const method = id ? 'PUT' : 'POST';
+            const body = payload; // id is in payload if creating new with specific ID
 
             const res = await fetch(url, {
                 method: method,
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(id ? { ...payload, id } : payload)
+                body: JSON.stringify(body)
             });
 
             if (res.ok) {
-                fetchArtifacts();
-                return true;
+                if (shouldFetch) {
+                    fetchArtifacts();
+                }
+                return await res.json();
+            } else {
+                alert('Failed to save artifact');
+                return null;
             }
         } catch (err) {
             console.error('Error saving artifact:', err);
-        }
-        return false;
-    };
-
-    const handleSaveHazard = async (e) => {
-        e.preventDefault();
-        if (await saveArtifact('risk_hazard', newHazard, editingHazardId)) {
-            setShowHazardForm(false);
-            setEditingHazardId(null);
-            setNewHazard({ title: '', description: '', severity: 'Medium', category: '' });
+            alert('Error saving artifact');
+            return null;
         }
     };
 
-    const handleSaveCause = async (e) => {
-        e.preventDefault();
-        if (await saveArtifact('risk_cause', newCause, editingCauseId)) {
-            setShowCauseForm(false);
-            setEditingCauseId(null);
-            setNewCause({ title: '', description: '', probability: 'Medium', category: '' });
+    const handleEntrySave = async (entryData) => {
+        // 1. Ensure Cause Exists
+        let causeId = entryData.cause.id;
+        if (entryData.cause.mode === 'new') {
+            await saveArtifact({ type: 'risk_cause', ...entryData.cause }, causeId, false);
         }
-    };
 
-    const handleEditHazard = (h) => {
-        setNewHazard({
-            title: h.title,
-            description: h.description || '',
-            severity: h.severity,
-            category: h.category || ''
+        // 2. Ensure Hazard Exists
+        let hazardId = entryData.hazard.id;
+        if (entryData.hazard.mode === 'new') {
+            await saveArtifact({ type: 'risk_hazard', ...entryData.hazard }, hazardId, false);
+        }
+
+        // 3. Ensure Harm Exists
+        let harmId = entryData.harm.id;
+        if (entryData.harm.mode === 'new') {
+            await saveArtifact({ type: 'risk_harm', ...entryData.harm }, harmId, false);
+        }
+
+        // 4. Create Traces: Cause -> Hazard
+        const trace1 = {
+            source_id: causeId,
+            target_id: hazardId,
+            type: 'causes',
+            description: 'Cause leads to Hazard'
+        };
+        await fetch(`/api/artifacts/${projectName}/traces`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(trace1)
         });
-        setEditingHazardId(h.id);
-        setShowHazardForm(true);
-    };
 
-    const handleEditCause = (c) => {
-        setNewCause({
-            title: c.title,
-            description: c.description || '',
-            probability: c.probability,
-            category: c.category || ''
+        // 5. Create Traces: Hazard -> Harm
+        const trace2 = {
+            source_id: hazardId,
+            target_id: harmId,
+            type: 'causes', // Hazard causes Harm
+            description: 'Hazard leads to Harm'
+        };
+        await fetch(`/api/artifacts/${projectName}/traces`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(trace2)
         });
-        setEditingCauseId(c.id);
-        setShowCauseForm(true);
+
+        fetchArtifacts();
+        setShowEntryModal(false);
     };
 
-    const handleCancelHazard = () => {
-        setShowHazardForm(false);
-        setEditingHazardId(null);
-        setNewHazard({ title: '', description: '', severity: 'Medium', category: '' });
+    const openModal = (type, artifact = null) => {
+        setModalType(type);
+        setEditingArtifact(artifact);
+        setShowModal(true);
     };
 
-    const handleCancelCause = () => {
-        setShowCauseForm(false);
-        setEditingCauseId(null);
-        setNewCause({ title: '', description: '', probability: 'Medium', category: '' });
-    };
-
-    const hazards = Object.values(artifacts).filter(a => a.type === 'risk_hazard');
-    const causes = Object.values(artifacts).filter(a => a.type === 'risk_cause');
-
-    if (loading) return <div>Loading risks...</div>;
+    if (loading) return <div className="loading">Loading risk data...</div>;
 
     return (
         <div className="risk-view">
-            <div className="risk-section">
-                <div className="section-header">
-                    <div className="header-left">
-                        <h2>Hazards</h2>
-                        <p className="section-description">Identify potential hazards and their severity</p>
-                    </div>
-                    <button className="add-btn" onClick={() => {
-                        if (showHazardForm) handleCancelHazard();
-                        else setShowHazardForm(true);
-                    }}>
-                        {showHazardForm ? 'Cancel' : 'Add Hazard'}
-                    </button>
-                </div>
-
-                {showHazardForm && (
-                    <form onSubmit={handleSaveHazard} className="add-form">
-                        <h3>{editingHazardId ? 'Edit Hazard' : 'New Hazard'}</h3>
-                        <div className="form-group">
-                            <label>Title</label>
-                            <input
-                                value={newHazard.title}
-                                onChange={e => setNewHazard({ ...newHazard, title: e.target.value })}
-                                required
-                            />
-                        </div>
-                        <div className="form-row">
-                            <div className="form-group">
-                                <label>Severity</label>
-                                <select
-                                    value={newHazard.severity}
-                                    onChange={e => setNewHazard({ ...newHazard, severity: e.target.value })}
-                                >
-                                    <option value="High">High</option>
-                                    <option value="Medium">Medium</option>
-                                    <option value="Low">Low</option>
-                                </select>
-                            </div>
-                            <div className="form-group">
-                                <label>Category</label>
-                                <select
-                                    value={newHazard.category}
-                                    onChange={e => setNewHazard({ ...newHazard, category: e.target.value })}
-                                >
-                                    <option value="">Select Category...</option>
-                                    {(config?.categories?.['risk_hazard'] || []).map(cat => (
-                                        <option key={cat} value={cat}>{cat}</option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-                        <div className="form-group">
-                            <label>Description</label>
-                            <textarea
-                                value={newHazard.description}
-                                onChange={e => setNewHazard({ ...newHazard, description: e.target.value })}
-                                rows={3}
-                            />
-                        </div>
-                        <button type="submit" className="submit-btn">{editingHazardId ? 'Update Hazard' : 'Save Hazard'}</button>
-                    </form>
+            <div className="view-header">
+                {view === 'matrix' && (
+                    <button className="add-icon-btn" onClick={() => setShowEntryModal(true)} title="Add Risk Entry">+</button>
+                )}
+                {view === 'hazards' && (
+                    <button className="add-icon-btn" onClick={() => openModal('risk_hazard')} title="Add Hazardous Situation">+</button>
+                )}
+                {view === 'causes' && (
+                    <button className="add-icon-btn" onClick={() => openModal('risk_cause')} title="Add Cause">+</button>
+                )}
+                {view === 'harms' && (
+                    <button className="add-icon-btn" onClick={() => openModal('risk_harm')} title="Add Harm">+</button>
                 )}
 
-                <div className="cards-grid">
-                    {hazards.map(h => (
-                        <div key={h.id} className="risk-card hazard" onClick={() => setSelectedArtifact(h)} style={{ cursor: 'pointer' }}>
-                            <div className="card-header">
-                                <span className="id-badge">{h.id.substring(0, 6)}</span>
-                                <div className="card-actions">
-                                    <span className={`severity-badge ${h.severity.toLowerCase()}`}>{h.severity}</span>
-                                    {h.category && <span className="category-badge">{h.category}</span>}
-                                    <button className="icon-btn edit-icon" onClick={(e) => { e.stopPropagation(); handleEditHazard(h); }} title="Edit">✎</button>
-                                </div>
-                            </div>
-                            <h3>{h.title}</h3>
-                            <p>{h.description}</p>
-                        </div>
-                    ))}
+                <div className="header-text">
+                    <h2>
+                        {view === 'matrix' && 'Risk Matrix (CMT)'}
+                        {view === 'hazards' && 'Hazardous Situations'}
+                        {view === 'causes' && 'Causes'}
+                        {view === 'harms' && 'Harms'}
+                    </h2>
                 </div>
             </div>
 
-            <div className="risk-section">
-                <div className="section-header">
-                    <div className="header-left">
-                        <h2>Causes</h2>
-                        <p className="section-description">Define root causes and their probability</p>
+            {/* Tabs removed, view controlled via prop/route */}
+
+            <div className="main-content">
+                {view === 'matrix' && (
+                    <div className="matrix-view">
+                        <table className="cmt-table">
+                            <thead>
+                                <tr>
+                                    <th style={{ width: '50px' }}>Actions</th>
+                                    <th>Cause (P1)</th>
+                                    <th>Hazardous Situation (P2)</th>
+                                    <th>Effect / Harm</th>
+                                    <th>Mitigations</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {cmtData.length === 0 ? (
+                                    <tr><td colSpan="5" className="empty-row">No risk entries defined.</td></tr>
+                                ) : (
+                                    cmtData.map((row, idx) => (
+                                        <tr key={idx}>
+                                            <td className="cell-actions">
+                                                <div className="row-actions">
+                                                    <button
+                                                        className="row-action-btn"
+                                                        onClick={() => alert('Edit feature to be implemented. (Would open wizard with this row pre-filled)')}
+                                                        title="Edit Entry"
+                                                    >
+                                                        ✎
+                                                    </button>
+                                                    <button
+                                                        className="row-action-btn delete-btn"
+                                                        onClick={() => {
+                                                            if (confirm('Are you sure you want to delete this risk entry? This will remove the trace links between these items.')) {
+                                                                // TODO: Implement trace deletion logic
+                                                                console.log('Delete requested for row:', row);
+                                                            }
+                                                        }}
+                                                        title="Delete Entry"
+                                                    >
+                                                        🗑
+                                                    </button>
+                                                </div>
+                                            </td>
+                                            <td className="cell-cause">
+                                                {row.cause ? (
+                                                    <div className="artifact-cell" onClick={() => openModal('risk_cause', row.cause)}>
+                                                        <div className="cell-header">
+                                                            <span className="id-tag">{row.cause.id.substring(0, 6)}</span>
+                                                            <span className={`badge probability-${row.cause.probability?.toLowerCase()}`}>P1: {row.cause.probability || 'N/A'}</span>
+                                                        </div>
+                                                        <div className="cell-title">{row.cause.title}</div>
+                                                    </div>
+                                                ) : <span className="placeholder-text">No Cause</span>}
+                                            </td>
+                                            <td className="cell-hazard">
+                                                {row.hazard ? (
+                                                    <div className="artifact-cell" onClick={() => openModal('risk_hazard', row.hazard)}>
+                                                        <div className="cell-header">
+                                                            <span className="id-tag">{row.hazard.id.substring(0, 6)}</span>
+                                                            {/* Show P2 if available, otherwise Severity */}
+                                                            {row.hazard.p2 && <span className={`badge probability-${row.hazard.p2?.toLowerCase()}`}>P2: {row.hazard.p2}</span>}
+                                                            <span className={`badge severity-${row.hazard.severity?.toLowerCase()}`}>Sev: {row.hazard.severity || 'N/A'}</span>
+                                                        </div>
+                                                        <div className="cell-title">{row.hazard.title}</div>
+                                                    </div>
+                                                ) : <span className="placeholder-text">No Hazard</span>}
+                                            </td>
+                                            <td className="cell-harm">
+                                                {row.harm ? (
+                                                    <div className="artifact-cell" onClick={() => openModal('risk_harm', row.harm)}>
+                                                        <div className="cell-header">
+                                                            <span className="id-tag">{row.harm.id.substring(0, 6)}</span>
+                                                            <span className={`badge severity-${row.harm.severity?.toLowerCase()}`}>{row.harm.severity || 'N/A'}</span>
+                                                        </div>
+                                                        <div className="cell-title">{row.harm.title}</div>
+                                                    </div>
+                                                ) : <span className="placeholder-text">No Harm</span>}
+                                            </td>
+                                            <td className="cell-mitigations">
+                                                <div className="mitigation-list">
+                                                    {row.mitigations.map(req => (
+                                                        <div key={req.id} className="mitigation-item">
+                                                            <span className="req-id">{req.id.substring(0, 8)}</span>
+                                                            <span className="req-title" title={req.title}>{req.title}</span>
+                                                        </div>
+                                                    ))}
+                                                    {row.mitigations.length === 0 && <span className="empty-mitigations">No mitigations</span>}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
                     </div>
-                    <button className="add-btn" onClick={() => {
-                        if (showCauseForm) handleCancelCause();
-                        else setShowCauseForm(true);
-                    }}>
-                        {showCauseForm ? 'Cancel' : 'Add Cause'}
-                    </button>
-                </div>
-
-                {showCauseForm && (
-                    <form onSubmit={handleSaveCause} className="add-form">
-                        <h3>{editingCauseId ? 'Edit Cause' : 'New Cause'}</h3>
-                        <div className="form-group">
-                            <label>Title</label>
-                            <input
-                                value={newCause.title}
-                                onChange={e => setNewCause({ ...newCause, title: e.target.value })}
-                                required
-                            />
-                        </div>
-                        <div className="form-row">
-                            <div className="form-group">
-                                <label>Probability</label>
-                                <select
-                                    value={newCause.probability}
-                                    onChange={e => setNewCause({ ...newCause, probability: e.target.value })}
-                                >
-                                    <option value="High">High</option>
-                                    <option value="Medium">Medium</option>
-                                    <option value="Low">Low</option>
-                                </select>
-                            </div>
-                            <div className="form-group">
-                                <label>Category</label>
-                                <select
-                                    value={newCause.category}
-                                    onChange={e => setNewCause({ ...newCause, category: e.target.value })}
-                                >
-                                    <option value="">Select Category...</option>
-                                    {(config?.categories?.['risk_cause'] || []).map(cat => (
-                                        <option key={cat} value={cat}>{cat}</option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-                        <div className="form-group">
-                            <label>Description</label>
-                            <textarea
-                                value={newCause.description}
-                                onChange={e => setNewCause({ ...newCause, description: e.target.value })}
-                                rows={3}
-                            />
-                        </div>
-                        <button type="submit" className="submit-btn">{editingCauseId ? 'Update Cause' : 'Save Cause'}</button>
-                    </form>
                 )}
 
-                <div className="cards-grid">
-                    {causes.map(c => (
-                        <div key={c.id} className="risk-card cause" onClick={() => setSelectedArtifact(c)} style={{ cursor: 'pointer' }}>
-                            <div className="card-header">
-                                <span className="id-badge">{c.id.substring(0, 6)}</span>
-                                <div className="card-actions">
-                                    <span className={`probability-badge ${c.probability.toLowerCase()}`}>{c.probability}</span>
-                                    {c.category && <span className="category-badge">{c.category}</span>}
-                                    <button className="icon-btn edit-icon" onClick={(e) => { e.stopPropagation(); handleEditCause(c); }} title="Edit">✎</button>
-                                </div>
-                            </div>
-                            <h3>{c.title}</h3>
-                            <p>{c.description}</p>
-                        </div>
-                    ))}
-                </div>
-                {selectedArtifact && (
-                    <RiskDetailsModal
-                        artifact={selectedArtifact}
-                        onClose={() => setSelectedArtifact(null)}
-                        projectName={projectName}
-                        artifacts={artifacts}
-                        traces={traces}
-                        onTraceAdded={fetchArtifacts}
-                    />
+                {view === 'hazards' && (
+                    <div className="tree-view">
+                        {hazards.map(h => (
+                            <RiskListItem key={h.id} artifact={h} type="risk_hazard" onEdit={openModal} />
+                        ))}
+                    </div>
                 )}
+
+                {view === 'causes' && (
+                    <div className="tree-view">
+                        {causes.map(c => (
+                            <RiskListItem key={c.id} artifact={c} type="risk_cause" onEdit={openModal} />
+                        ))}
+                    </div>
+                )}
+
+                {view === 'harms' && (
+                    <div className="tree-view">
+                        {harms.map(h => (
+                            <RiskListItem key={h.id} artifact={h} type="risk_harm" onEdit={openModal} />
+                        ))}
+                    </div>
+                )}
+            </div>
+
+            {showEntryModal && (
+                <RiskEntryModal
+                    artifacts={artifacts}
+                    config={config}
+                    onSave={handleEntrySave}
+                    onCancel={() => setShowEntryModal(false)}
+                />
+            )}
+
+            {showModal && (
+                <RiskFormModal
+                    type={modalType}
+                    editingArtifact={editingArtifact}
+                    artifacts={artifacts}
+                    config={config}
+                    onSave={handleSave}
+                    onCancel={() => { setShowModal(false); setEditingArtifact(null); }}
+                />
+            )}
+        </div>
+    );
+}
+
+
+function RiskListItem({ artifact, onEdit, type }) {
+    return (
+        <div className="tree-node">
+            <div className="node-content">
+                <div className="node-header" onClick={() => onEdit(type, artifact)}>
+                    <div className="node-actions">
+                        <button
+                            className="edit-btn-inline"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                onEdit(type, artifact);
+                            }}
+                            title="Edit"
+                        >
+                            ✎
+                        </button>
+                    </div>
+                    <div className="node-info">
+                        <div className="node-title-row">
+                            <span className="node-id">{artifact.id.substring(0, 8)}</span>
+
+                            {/* Badges */}
+                            {artifact.severity && (
+                                <span className={`node-category severity-${artifact.severity.toLowerCase()}`}>
+                                    Sev: {artifact.severity}
+                                </span>
+                            )}
+                            {artifact.p2 && (
+                                <span className={`node-category probability-${artifact.p2.toLowerCase()}`}>
+                                    P2: {artifact.p2}
+                                </span>
+                            )}
+                            {artifact.probability && (
+                                <span className={`node-category probability-${artifact.probability.toLowerCase()}`}>
+                                    {type === 'risk_cause' ? 'P1: ' : ''}{artifact.probability}
+                                </span>
+                            )}
+
+                            {/* Type/Category */}
+                            {artifact.hazard_type && <span className="node-category">{artifact.hazard_type}</span>}
+                            {artifact.category && <span className="node-category">{artifact.category}</span>}
+
+                            <span className="node-title">{artifact.title}</span>
+                        </div>
+
+                        {artifact.description && (
+                            <div className="node-description">{artifact.description}</div>
+                        )}
+
+                        {artifact.clinical_rationale && (
+                            <div className="node-details">
+                                <strong>Clinical Rationale:</strong> {artifact.clinical_rationale}
+                            </div>
+                        )}
+
+                        {artifact.notes && (
+                            <div className="node-details">
+                                📝 {artifact.notes}
+                            </div>
+                        )}
+                    </div>
+                </div>
             </div>
         </div>
     );

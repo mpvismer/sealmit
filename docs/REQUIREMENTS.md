@@ -140,7 +140,7 @@ The system shall enforce that requirements at a lower level must trace to requir
 | **FR-REQ-001** | The system SHALL support hierarchical requirements with parent-child relationships | High | Enables decomposition of high-level requirements into detailed implementation requirements, supporting systems engineering best practices |
 | **FR-REQ-002** | The system SHALL support configurable requirement levels (User, System, Performance, etc.) | High | Different projects use different requirement taxonomies; configurability ensures the tool adapts to project methodology |
 | **FR-REQ-003** | The system SHALL allow users to create, read, update, and delete requirements | High | Basic CRUD operations are fundamental to any requirements management system |
-| **FR-REQ-004** | The system SHALL automatically assign unique identifiers to each requirement | High | Ensures unambiguous reference and traceability across the project lifecycle |
+| **FR-REQ-004** | The system SHALL automatically assign unique identifiers to each requirement, and allow user modification | High | Ensures unambiguous reference and traceability across the project lifecycle, with flexibility for custom IDs |
 | **FR-REQ-005** | The system SHALL track creation and modification timestamps for requirements | Medium | Provides audit trail and helps track requirement evolution over time |
 | **FR-REQ-006** | The system SHALL support requirement attributes (title, description, level, parent, justification) | High | Core attributes enable proper documentation and traceability of requirements |
 | **FR-REQ-007** | The system SHALL display requirements in a hierarchical tree view | High | Visual hierarchy helps users understand requirement relationships and navigate complex requirement sets |
@@ -155,18 +155,23 @@ The system shall enforce that requirements at a lower level must trace to requir
 
 | ID | Requirement | Priority | Justification |
 |----|-------------|----------|---------------|
-| **FR-RISK-001** | The system SHALL support risk hazard identification and tracking | High | Essential for safety-critical systems to identify potential dangers |
-| **FR-RISK-002** | The system SHALL support risk cause identification with probability assessment | High | Allows for detailed risk analysis by identifying root causes |
-| **FR-RISK-003** | The system SHALL allow severity classification for hazards | High | Standard risk assessment practice to prioritize hazards |
-| **FR-RISK-004** | The system SHALL allow probability classification for causes | High | Standard risk assessment practice to estimate likelihood of failure |
-| **FR-RISK-005** | The system SHALL support configurable risk matrices per project | Medium | Different industries and projects have different risk standards |
-| **FR-RISK-006** | The system SHALL allow users to create, read, update, and delete risk artifacts | High | Basic CRUD operations are fundamental to risk management |
-| **FR-RISK-007** | The system SHALL display risks in a structured view | High | Visual organization aids in understanding the risk landscape |
-| **FR-RISK-008** | The system SHALL support CAUSES traces linking causes to hazards | High | Links causes to hazards for a complete risk model |
-| **FR-RISK-009** | The system SHALL allow requirements to trace to specific cause-hazard combinations | High | Enables precise mitigation tracing for specific risk scenarios |
-| **FR-RISK-010** | The system SHALL allow requirements to trace to causes (applying to all linked hazards) | High | Efficiently mitigates a cause regardless of the resulting hazard |
-| **FR-RISK-011** | The system SHALL allow requirements to trace directly to hazards (applying to all cause-hazard combinations) | High | Mitigates a hazard regardless of the cause |
-| **FR-RISK-012** | The system SHALL resolve transitive risk traces automatically | Medium | Reduces manual tracing effort and ensures consistency |
+| **FR-RISK-001** | The system SHALL support "Hazardous Situations" with Title, Severity, P2 (Probability of Harm), Hazard Type, and Description (labeled as Notes) | High | Essential for safety-critical systems to identify potential dangers specific to hazard types |
+| **FR-RISK-002** | The system SHALL support "Causes" with Title, Probability, and Description (labeled as Notes) | High | Allows for detailed risk analysis by identifying root causes independent of specific hazards |
+| **FR-RISK-003** | The system SHALL allow severity classification for Hazardous Situations | High | Standard risk assessment practice to prioritize hazards |
+| **FR-RISK-004** | The system SHALL allow probability classification for Causes | High | Standard risk assessment practice to estimate likelihood of failure |
+| **FR-RISK-005** | The system SHALL support configurable hazard types in project settings | High | Different domains have different hazard taxonomies (e.g., Electrical, Biological) |
+| **FR-RISK-006** | The system SHALL allow users to create, read, update, and delete Risk artifacts (Hazards and Causes) | High | Basic CRUD operations are fundamental to risk management |
+| **FR-RISK-007** | The system SHALL provide a "Hazardous Situations" view and a "Causes" view | High | Visual organization aids in managing the distinct risk elements |
+| **FR-RISK-008** | The system SHALL support CAUSES traces linking Causes to Hazardous Situations | High | Links causes to hazards for a complete risk model |
+| **FR-RISK-009** | The system SHALL provide a Combined Mitigation Table (CMT) view listing Hazard-Cause pairs | High | Core risk analysis view showing the combination of hazards and their specific causes |
+| **FR-RISK-010** | The system SHALL show mitigating requirements for each Hazard-Cause pair in the CMT | High | Allows verifying that every specific risk scenario is mitigated |
+| **FR-RISK-011** | The system SHALL resolve mitigations for a pair as the union of traces to the Hazard and traces to the Cause | High | Efficiently aggregates mitigations without needing explicit "link" artifacts |
+| **FR-RISK-012** | The system SHALL support filtering the CMT view | Medium | Essential for managing large risk matrices |
+| **FR-RISK-013** | The system SHALL support "Harms" with Title, Severity, and Clinical Rationale | High | Captures the potential negative outcomes of hazards |
+| **FR-RISK-014** | The system SHALL provide a dedicated "Harms" view | High | Visual management of potential harms |
+| **FR-RISK-015** | The system SHALL support traces between Hazards and Harms (managed via Risk Matrix) | High | Completes the risk chain from Cause -> Hazard -> Harm |
+| **FR-RISK-016** | The system SHALL provide a guided Risk Entry wizard to create linked Cause -> Hazard -> Harm chains in a single workflow | High | Simplifies the complex process of creating full valid risk chains |
+| **FR-RISK-017** | The system SHALL store Cause-Hazard-Harm relationships as unified Risk Matrix artifacts | High | Ensures integrity of risk triplets and simplifies data management |
 
 ### 3.4 Verification Management
 
@@ -175,18 +180,18 @@ The system shall enforce that requirements at a lower level must trace to requir
 | **FR-VER-001** | The system SHALL support verification activities (Test, Analysis, Review) | High | Supports diverse verification strategies required for complex systems |
 | **FR-VER-002** | The system SHALL allow specification of verification procedures | High | Ensures consistent testing and validation methods |
 | **FR-VER-003** | The system SHALL allow specification of test setup and configuration | Medium | Ensures reproducibility of verification activities |
-| **FR-VER-004** | The system SHALL track pass/fail status for verification activities | High | Tracks verification progress and compliance |
+| **FR-VER-004** | The system SHALL support "Verification Plan" as a collection of Verification Activities | High | conceptual grouping for all planned verification work |
 | **FR-VER-005** | The system SHALL allow users to create, read, update, and delete verification activities | High | Basic CRUD operations for verification management |
 | **FR-VER-006** | The system SHALL display verification activities in a structured view | High | Visual organization helps track verification coverage |
 | **FR-VER-007** | The system SHALL support test cases defined by procedure and test setup combinations | High | Allows reuse of procedures with different setups |
 | **FR-VER-008** | The system SHALL automatically verify all sub-requirements when a parent requirement is verified | High | Automates status roll-up, reducing manual effort |
 | **FR-VER-009** | The system SHALL support partial verification of parent requirements | Medium | Allows incremental verification tracking |
 | **FR-VER-010** | The system SHALL calculate verification coverage for requirement hierarchies | Medium | Provides key metrics for project health and readiness |
-| **FR-VER-011** | The system SHALL support a "Verification Plan" as a collection of Verification Activities | High | conceptual grouping for all planned verification work |
+| **FR-VER-011** | The system SHALL support creation of "Verification Result" artifacts | High | separating planning (Activity) from execution (Result) |
 | **FR-VER-012** | Each Verification Activity SHALL define `test setup`, `configuration`, and `procedure` | High | precise definition of how to verify |
-| **FR-VER-013** | The system SHALL support creation of "Verification Result" artifacts | High | separating planning (Activity) from execution (Result) |
-| **FR-VER-014** | Verification Results SHALL record the execution outcome (Pass/Fail) and evidence | High | documenting the actual testing event |
-| **FR-VER-015** | Verification Results SHALL trace to the Verification Activity they executed | High | explicit link between plan and execution |
+| **FR-VER-013** | Verification Results SHALL record the execution verdict (Pass/Fail/Inconclusive) and evidence | High | documenting the actual testing event |
+| **FR-VER-014** | Verification Results SHALL trace to the Verification Activity they executed | High | explicit link between plan and execution |
+| **FR-VER-015** | The system SHALL allow adding Requirement traces to Verification Activities (VERIFIES) | High | Explicitly defining what each activity verifies |
 
 ### 3.5 Traceability
 
@@ -215,7 +220,15 @@ The system shall enforce that requirements at a lower level must trace to requir
 | **FR-VC-006** | The system SHALL support checkout of previous project states (future) | Low | Allows reverting to known good states if needed |
 | **FR-VC-007** | The system SHALL automatically initialize Git repositories for new projects | High | Simplifies project setup and ensures version control from day one |
 
-### 3.7 Data Storage
+### 3.7 Artifact Management (General)
+
+| ID | Requirement | Priority | Justification |
+|----|-------------|----------|---------------|
+| **FR-ART-001** | The system SHALL allow users to edit the Unique ID of any artifact (Requirement, Risk, etc.) | High | Allows users to align IDs with external documents or legacy systems |
+| **FR-ART-002** | The system SHALL enforce uniqueness of Artifact IDs within a project | High | Prevents ambiguity and data collisions |
+| **FR-ART-003** | The system SHALL automatically update all incoming and outgoing traces when an Artifact ID is renamed | High | Preserves traceability/data integrity during renaming operations |
+
+### 3.8 Data Storage
 
 | ID | Requirement | Priority | Justification |
 |----|-------------|----------|---------------|
@@ -309,6 +322,9 @@ The system shall enforce that requirements at a lower level must trace to requir
 | **FR-UI-012** | The system SHALL include integrated help and explanations | Medium | Reduces need for external documentation and support |
 | **FR-UI-013** | The system SHALL auto-save all input as the user types | High | Prevents data loss and improves workflow fluidity |
 | **FR-UI-014** | The system SHALL preserve all data if the page reloads or computer crashes | High | Critical reliability feature for professional tools |
+
+| **FR-UI-015** | The system SHALL allow users to close modal dialogs using the 'Esc' key | Medium | Improves keyboard accessibility and workflow efficiency |
+| **FR-UI-016** | The system SHALL NOT support artifact tracing within the Creation/Edit modal | Medium | Simplifies creation flow; tracing is handled in dedicated views |
 
 ---
 

@@ -1,0 +1,29 @@
+
+> frontend@0.0.0 test
+> vitest --run
+
+
+[1m[46m RUN [49m[22m [36mv4.0.14 [39m[90mC:/projects/sealmit/frontend[39m
+
+ [32m✓[39m src/tests/integration/simple.test.js [2m([22m[2m1 test[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m src/tests/integration/ProjectDashboard.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 453[2mms[22m[39m
+ [32m✓[39m src/tests/integration/RequirementsView.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 534[2mms[22m[39m
+ [32m✓[39m src/tests/integration/VerificationFlow.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 555[2mms[22m[39m
+     [33m[2m✓[22m[39m Renders Verification Activity and allows Adding Result [33m 348[2mms[22m[39m
+ [32m✓[39m src/tests/integration/Traceability.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 894[2mms[22m[39m
+     [33m[2m✓[22m[39m RiskView: Opens modal and shows TraceabilitySection [33m 771[2mms[22m[39m
+ [32m✓[39m src/tests/integration/RequirementLinking.test.jsx [2m([22m[2m1 test[22m[2m)[22m[33m 1081[2mms[22m[39m
+     [33m[2m✓[22m[39m Adds a trace from Requirement to Hazard (Mitigates) [33m 1073[2mms[22m[39m
+ [32m✓[39m src/tests/integration/RiskEntry.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1104[2mms[22m[39m
+     [33m[2m✓[22m[39m Renders Risk Matrix with Harms and P2 [33m 396[2mms[22m[39m
+     [33m[2m✓[22m[39m Allows adding a new Risk Entry [33m 702[2mms[22m[39m
+ [32m✓[39m src/pages/requirements/__tests__/RequirementFormModal.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1325[2mms[22m[39m
+     [33m[2m✓[22m[39m renders correctly for new requirement [33m 702[2mms[22m[39m
+ [32m✓[39m src/tests/integration/RiskLinking.test.jsx [2m([22m[2m4 tests[22m[2m)[22m[33m 1559[2mms[22m[39m
+     [33m[2m✓[22m[39m Renders Hazardous Situations view and allows adding a Hazard with Links [33m 1021[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[32m27 passed[39m[22m[90m (27)[39m
+[2m   Start at [22m 22:23:35
+[2m   Duration [22m 8.47s[2m (transform 5.59s, setup 4.63s, import 12.63s, tests 7.52s, environment 34.46s)[22m
+

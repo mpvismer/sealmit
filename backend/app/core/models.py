@@ -16,6 +16,7 @@ class ArtifactType(str, Enum):
     RISK_HAZARD = "risk_hazard"
     RISK_CAUSE = "risk_cause"
     RISK_HARM = "risk_harm"
+    RISK_MATRIX = "risk_matrix"
     VERIFICATION_ACTIVITY = "verification_activity"
     VERIFICATION_RESULT = "verification_result"
 
@@ -47,6 +48,7 @@ class RiskHazard(BaseArtifact):
     type: ArtifactType = ArtifactType.RISK_HAZARD
     severity: Optional[str] = None
     hazard_type: Optional[str] = None
+    p2: Optional[str] = None  # Probability of Hazard leading to Harm
     # description is inherited from BaseArtifact but we might want to hide it in UI or keeping it as "Description" matches BaseArtifact.
 
 class RiskCause(BaseArtifact):
@@ -57,6 +59,12 @@ class RiskHarm(BaseArtifact):
     type: ArtifactType = ArtifactType.RISK_HARM
     severity: Optional[str] = None
     clinical_rationale: Optional[str] = None
+
+class RiskMatrixArtifact(BaseArtifact):
+    type: ArtifactType = ArtifactType.RISK_MATRIX
+    cause_id: str
+    hazard_id: Optional[str] = None
+    harm_id: Optional[str] = None
 
 class VerificationMethod(str, Enum):
     TEST = "test"
@@ -121,5 +129,5 @@ class ProjectConfig(BaseModel):
 
 class ProjectState(BaseModel):
     config: ProjectConfig
-    artifacts: Dict[str, Union[Requirement, RiskHazard, RiskCause, RiskHarm, VerificationActivity, VerificationResult, BaseArtifact]]
+    artifacts: Dict[str, Union[Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult, BaseArtifact]]
     traces: List[Trace]

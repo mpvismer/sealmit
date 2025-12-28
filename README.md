@@ -26,12 +26,12 @@ Comprehensive documentation is organized following software engineering best pra
 
 | Document | Description |
 |----------|-------------|
-| **[REQUIREMENTS.md](REQUIREMENTS.md)** | System requirements specification (151 requirements) |
-| **[ARCHITECTURE.md](ARCHITECTURE.md)** | High-level system architecture and design decisions |
-| **[DETAILED_DESIGN_BACKEND.md](DETAILED_DESIGN_BACKEND.md)** | Backend implementation details & status |
-| **[DETAILED_DESIGN_FRONTEND.md](DETAILED_DESIGN_FRONTEND.md)** | Frontend implementation details & status |
-| **[TESTING_STRATEGY.md](TESTING_STRATEGY.md)** | Testing architecture and approach |
-| **[KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)** | Comprehensive project knowledge base |
+| **[REQUIREMENTS.md](docs/REQUIREMENTS.md)** | System requirements specification (151 requirements) |
+| **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** | High-level system architecture and design decisions |
+| **[DETAILED_DESIGN_BACKEND.md](docs/DETAILED_DESIGN_BACKEND.md)** | Backend implementation details & status |
+| **[DETAILED_DESIGN_FRONTEND.md](docs/DETAILED_DESIGN_FRONTEND.md)** | Frontend implementation details & status |
+| **[TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md)** | Testing architecture and approach |
+| **[KNOWLEDGE_BASE.md](docs/KNOWLEDGE_BASE.md)** | Comprehensive project knowledge base |
 
 ---
 
@@ -151,12 +151,13 @@ sealmit/
 │   ├── package.json           # Dependencies
 │   └── vite.config.js         # Build config
 ├── projects_data/             # Project repositories
-├── REQUIREMENTS.md            # Requirements specification
-├── ARCHITECTURE.md            # System architecture
-├── DETAILED_DESIGN_BACKEND.md # Backend design
-├── DETAILED_DESIGN_FRONTEND.md # Frontend design
-├── TESTING_STRATEGY.md        # Testing architecture
-└── README.md                  # This file
+├── docs/
+│   ├── REQUIREMENTS.md         # Requirements specification
+│   ├── ARCHITECTURE.md         # System architecture
+│   ├── DETAILED_DESIGN_BACKEND.md # Backend design
+│   ├── DETAILED_DESIGN_FRONTEND.md # Frontend design
+│   ├── TESTING_STRATEGY.md     # Testing architecture
+├── README.md                  # This file
 ```
 
 ---
@@ -264,7 +265,7 @@ End-to-end testing is performed **dynamically** without persistent test scripts:
 - Manual exploratory testing by users
 - AI agent-driven testing on-demand (future)
 
-See [TESTING_STRATEGY.md](TESTING_STRATEGY.md) for the complete testing architecture.
+See [TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md) for the complete testing architecture.
 
 ### Legacy Verification Scripts
 
@@ -351,10 +352,10 @@ A native window will open with the application.
 
 ### Adding New Features
 
-1. Review [ARCHITECTURE.md](ARCHITECTURE.md) for system design
-2. Update [REQUIREMENTS.md](REQUIREMENTS.md) if adding new requirements
-3. Implement backend changes (see [DETAILED_DESIGN_BACKEND.md](DETAILED_DESIGN_BACKEND.md))
-4. Implement frontend changes (see [DETAILED_DESIGN_FRONTEND.md](DETAILED_DESIGN_FRONTEND.md))
+1. Review [ARCHITECTURE.md](docs/ARCHITECTURE.md) for system design
+2. Update [REQUIREMENTS.md](docs/REQUIREMENTS.md) if adding new requirements
+3. Implement backend changes (see [DETAILED_DESIGN_BACKEND.md](docs/DETAILED_DESIGN_BACKEND.md))
+4. Implement frontend changes (see [DETAILED_DESIGN_FRONTEND.md](docs/DETAILED_DESIGN_FRONTEND.md))
 5. Test thoroughly
 6. Update documentation
 
@@ -396,11 +397,11 @@ uv sync --reinstall
 
 For questions, issues, or feature requests, please refer to the documentation:
 
-- **Requirements**: [REQUIREMENTS.md](REQUIREMENTS.md)
-- **Architecture**: [ARCHITECTURE.md](ARCHITECTURE.md)
-- **Backend Details**: [DETAILED_DESIGN_BACKEND.md](DETAILED_DESIGN_BACKEND.md)
-- **Frontend Details**: [DETAILED_DESIGN_FRONTEND.md](DETAILED_DESIGN_FRONTEND.md)
-- **Knowledge Base**: [KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md)
+- **Requirements**: [REQUIREMENTS.md](docs/REQUIREMENTS.md)
+- **Architecture**: [ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Backend Details**: [DETAILED_DESIGN_BACKEND.md](docs/DETAILED_DESIGN_BACKEND.md)
+- **Frontend Details**: [DETAILED_DESIGN_FRONTEND.md](docs/DETAILED_DESIGN_FRONTEND.md)
+- **Knowledge Base**: [KNOWLEDGE_BASE.md](docs/KNOWLEDGE_BASE.md)
 
 ---
 

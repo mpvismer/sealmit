@@ -279,15 +279,14 @@ function RequirementsView() {
     return (
         <div className="requirements-view">
             <div className="view-header">
-                <div className="header-left">
-                    <h2>Requirements: {levelName ? decodeURIComponent(levelName) : 'All'}</h2>
-                    <p className="view-description">
-                        {currentLevel?.description || 'Define and manage project requirements'}
-                    </p>
-                </div>
-                <button className="add-btn" onClick={() => setShowAddForm(true)}>
-                    + Add Requirement
+                <button className="add-icon-btn" onClick={() => setShowAddForm(true)} title="Add Requirement">
+                    +
                 </button>
+                <div className="header-text">
+                    <h2 title={currentLevel?.description || 'Define and manage project requirements'}>
+                        Requirements: {levelName ? decodeURIComponent(levelName) : 'All'}
+                    </h2>
+                </div>
             </div>
 
             <div className="main-content">

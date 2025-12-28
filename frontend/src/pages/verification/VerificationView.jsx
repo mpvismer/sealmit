@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import './VerificationView.css';
+import TracePicker from '../../components/common/TracePicker';
 import TraceabilitySection from '../../components/TraceabilitySection';
 
 function VerificationView() {
@@ -20,7 +21,8 @@ function VerificationView() {
         procedure: '',
         setup: '',
         configuration: '',
-        category: ''
+        category: '',
+        trace_ids: []
     });
 
     // Result Form State
@@ -61,7 +63,8 @@ function VerificationView() {
             procedure: newActivity.procedure,
             setup: newActivity.setup,
             configuration: newActivity.configuration,
-            category: newActivity.category
+            category: newActivity.category,
+            trace_ids: newActivity.trace_ids
         };
 
         try {
@@ -87,7 +90,8 @@ function VerificationView() {
                     procedure: '',
                     setup: '',
                     configuration: '',
-                    category: ''
+                    category: '',
+                    trace_ids: []
                 });
                 fetchArtifacts();
             }
@@ -144,7 +148,10 @@ function VerificationView() {
             procedure: activity.procedure || '',
             setup: activity.setup || '',
             configuration: activity.configuration || '',
-            category: activity.category || ''
+            category: activity.category || '',
+            trace_ids: traces
+                .filter(t => t.source_id === activity.id && artifacts[t.target_id]?.type === 'requirement')
+                .map(t => t.target_id)
         });
         setEditingId(activity.id);
         setShowForm(true);
@@ -160,7 +167,8 @@ function VerificationView() {
             procedure: '',
             setup: '',
             configuration: '',
-            category: ''
+            category: '',
+            trace_ids: []
         });
     };
 
@@ -187,9 +195,8 @@ function VerificationView() {
     return (
         <div className="verification-view">
             <div className="view-header">
-                <div className="header-left">
-                    <h2>Verification Activities</h2>
-                    <p className="view-description">Define and track verification methods and test procedures</p>
+                <div>
+                    <h2 title="Define and track verification methods and test procedures">Verification Activities</h2>
                 </div>
                 <button className="add-btn" onClick={() => {
                     if (showForm) handleCancel();
@@ -273,6 +280,17 @@ function VerificationView() {
                             onChange={e => setNewActivity({ ...newActivity, configuration: e.target.value })}
                             placeholder="Hardware/Software configuration..."
                             rows={2}
+                        />
+                    </div>
+
+                    <div className="form-group">
+                        <TracePicker
+                            artifacts={artifacts}
+                            selectedIds={newActivity.trace_ids || []}
+                            onAdd={(id) => setNewActivity(prev => ({ ...prev, trace_ids: [...(prev.trace_ids || []), id] }))}
+                            onRemove={(id) => setNewActivity(prev => ({ ...prev, trace_ids: (prev.trace_ids || []).filter(tid => tid !== id) }))}
+                            allowedTypes={['requirement']}
+                            label="Verifies Requirements"
                         />
                     </div>
 

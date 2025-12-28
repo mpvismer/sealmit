@@ -109,4 +109,59 @@ describe('Verification Plan Flow', () => {
         // "Pass - Log file attached"
         // await screen.findByText(/Pass - Log file attached/);
     });
+
+    it('Allows linking Requirements to Verification Activity (TracePicker)', async () => {
+        render(
+            <MemoryRouter initialEntries={['/project/TestProj/verification']}>
+                <Routes>
+                    <Route path="/project/:projectName/verification" element={<VerificationView />} />
+                </Routes>
+            </MemoryRouter>
+        );
+
+        await waitFor(() => screen.findByText('Verification Activities'));
+
+        // 1. Edit Activity
+        const editBtns = screen.getAllByTitle('Edit');
+        fireEvent.click(editBtns[0]);
+
+        // 2. Open TracePicker
+        const addLinkBtn = screen.getByText('+ Add Link');
+        fireEvent.click(addLinkBtn);
+
+        // 3. Search and Select Req
+        const searchInput = screen.getByPlaceholderText('Search artifacts...');
+        fireEvent.change(searchInput, { target: { value: 'Test Req' } });
+        await waitFor(() => screen.getByText('Test Req'));
+        fireEvent.click(screen.getByText('Test Req'));
+
+        // Check if chip is added
+        // Expect title to be present (it is). We primarily verify via Save payload.
+
+        // 4. Save
+        const saveBtn = screen.getByText('Update Activity');
+
+        // Mock Save Response
+        fetch.mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({ id: 'VER-001' })
+        });
+
+        // Mock Refresh
+        fetch.mockResolvedValueOnce({
+            ok: true,
+            json: async () => ({ artifacts: mockArtifacts, config: mockConfig, traces: [] })
+        });
+
+        fireEvent.click(saveBtn);
+
+        // 5. Verify Payload contains trace_ids
+        await waitFor(() => expect(fetch).toHaveBeenCalledWith(
+            expect.stringContaining('/artifacts'),
+            expect.objectContaining({
+                method: 'PUT',
+                body: expect.stringContaining('"trace_ids":["REQ-001"]')
+            })
+        ));
+    });
 });
