@@ -10,7 +10,8 @@ This agent configuration is modular. You must respect the hierarchy:
 1.  **Rules (`.agent/rules/*.md`)**: STRICT, context-specific constraints (Workflow, Testing, Tech Stack, UI/UX).
     - *These contain the detailed "Golden Workflow", "No Unit Tests" policy, etc.*
 2.  **Workflows (`.agent/workflows/*.md`)**: Step-by-step procedures for standard tasks.
-3.  **Instructions (This File)**: High-level identity and fallback directives.
+3.  **Knowledge (`.agent/knowledge/*.md`)**: Comprehensive project knowledge items.  
+4.  **Instructions (This File)**: High-level identity and fallback directives.
 
 ## 3. Core Directives (Always Generic)
 - **Consult Documentation**: Always align with `REQUIREMENTS.md` and `ARCHITECTURE.md`.

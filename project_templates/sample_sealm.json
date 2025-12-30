@@ -1,0 +1,88 @@
+{
+    "requirement_level": {
+        "type": "type_definition",
+        "fields": {
+            "id": {
+                "type": "unique",
+                "title": "ID"
+            },
+            "title": {
+                "type": "text",
+                "title": "Title"
+            },
+            "level": {
+                "type": "select",
+                "options": "any requirement_level",
+                "title": "Level"
+            },
+            "category": {
+                "type": "select",
+                "title": "Category",
+                "options": [
+                    "Functional",
+                    "Standards",
+                    "Performance"
+                ]
+            },
+            "parents": {
+                "type": [
+                    "search",
+                    "select_to_add"
+                ],
+                "title": "Category",
+                "options": "any from parent requirement_level"
+            },
+            "justification": {
+                "type": "multiline_text",
+                "title": "Justification",
+                "doc": "Rationale for this requirement..."
+            },
+            "notes": {
+                "type": [
+                    "optional",
+                    "multiline_text"
+                ],
+                "title": "Notes"
+            }
+        }
+    },
+    "requirements": {
+        "type": "group",
+        "title": "Requirements",
+        "children": {
+            "user": {
+                "type": "requirement_level",
+                "title": "User",
+                "children": {
+                    "system": {
+                        "type": "requirement_level",
+                        "title": "System",
+                        "children": {
+                            "device-a": {
+                                "type": "requirement_level",
+                                "title": "Device A",
+                                "parent": "system"
+                            },
+                            "device-b": {
+                                "type": "requirement_level",
+                                "title": "Device B",
+                                "parent": "system"
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "risk_management": {
+        "type": "group",
+        "title": "Risk Management",
+        "children": {
+            "risk_matrix": {},
+            "hazardous situations": {},
+            "causes": {},
+            "harms": {}
+        }
+    },
+    "verification": {}
+}
