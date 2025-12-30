@@ -1,30 +1,30 @@
 {
     "trace_types": {
         "satisfies": {
-            "source": "requirement",
-            "target": "requirement"
+            "source": "requirement_base",
+            "target": "requirement_base"
         },
         "verifies": {
-            "source": "verification_activity",
-            "target": "requirement"
+            "source": "verification_activity_def",
+            "target": "requirement_base"
         },
         "mitigates": {
-            "source": "requirement",
-            "target": "risk_hazard"
+            "source": "requirement_base",
+            "target": "risk_hazard_def"
         },
         "causes": {
             "source": [
-                "risk_cause",
-                "risk_hazard"
+                "risk_cause_def",
+                "risk_hazard_def"
             ],
             "target": [
-                "risk_hazard",
-                "risk_harm"
+                "risk_hazard_def",
+                "risk_harm_def"
             ]
         },
         "executes": {
-            "source": "verification_result",
-            "target": "verification_activity"
+            "source": "verification_result_def",
+            "target": "verification_activity_def"
         }
     },
     "definitions": {
@@ -344,9 +344,9 @@
                             "prefix": "SYS"
                         }
                     },
-                    "parent_types": [
-                        "user_needs"
-                    ]
+                    "parents": {
+                        "target": "user_needs"
+                    }
                 }
             }
         },
