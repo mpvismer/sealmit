@@ -1,88 +1,390 @@
 {
-    "requirement_level": {
-        "type": "type_definition",
-        "fields": {
-            "id": {
-                "type": "unique",
-                "title": "ID"
-            },
-            "title": {
-                "type": "text",
-                "title": "Title"
-            },
-            "level": {
-                "type": "select",
-                "options": "any requirement_level",
-                "title": "Level"
-            },
-            "category": {
-                "type": "select",
-                "title": "Category",
-                "options": [
-                    "Functional",
-                    "Standards",
-                    "Performance"
-                ]
-            },
-            "parents": {
-                "type": [
-                    "search",
-                    "select_to_add"
-                ],
-                "title": "Category",
-                "options": "any from parent requirement_level"
-            },
-            "justification": {
-                "type": "multiline_text",
-                "title": "Justification",
-                "doc": "Rationale for this requirement..."
-            },
-            "notes": {
-                "type": [
-                    "optional",
-                    "multiline_text"
-                ],
-                "title": "Notes"
-            }
+    "trace_types": {
+        "satisfies": {
+            "source": "requirement",
+            "target": "requirement"
+        },
+        "verifies": {
+            "source": "verification_activity",
+            "target": "requirement"
+        },
+        "mitigates": {
+            "source": "requirement",
+            "target": "risk_hazard"
+        },
+        "causes": {
+            "source": [
+                "risk_cause",
+                "risk_hazard"
+            ],
+            "target": [
+                "risk_hazard",
+                "risk_harm"
+            ]
+        },
+        "executes": {
+            "source": "verification_result",
+            "target": "verification_activity"
         }
     },
-    "requirements": {
-        "type": "group",
-        "title": "Requirements",
-        "children": {
-            "user": {
-                "type": "requirement_level",
-                "title": "User",
+    "definitions": {
+        "requirement_base": {
+            "type": "type_definition",
+            "fields": {
+                "id": {
+                    "type": "unique",
+                    "title": "ID",
+                    "prefix": "REQ"
+                },
+                "title": {
+                    "type": "text",
+                    "title": "Title"
+                },
+                "description": {
+                    "type": "multiline_text",
+                    "title": "Description"
+                },
+                "justification": {
+                    "type": "multiline_text",
+                    "title": "Justification",
+                    "doc": "Rationale for this requirement"
+                },
+                "category": {
+                    "type": "select",
+                    "title": "Category",
+                    "options": [
+                        "Functional",
+                        "Performance",
+                        "Safety",
+                        "Security",
+                        "Usability"
+                    ]
+                },
+                "notes": {
+                    "type": "multiline_text",
+                    "title": "Notes"
+                },
+                "parents": {
+                    "type": "trace",
+                    "link_type": "satisfies",
+                    "direction": "outgoing",
+                    "title": "Parents"
+                },
                 "children": {
-                    "system": {
-                        "type": "requirement_level",
-                        "title": "System",
-                        "children": {
-                            "device-a": {
-                                "type": "requirement_level",
-                                "title": "Device A",
-                                "parent": "system"
-                            },
-                            "device-b": {
-                                "type": "requirement_level",
-                                "title": "Device B",
-                                "parent": "system"
-                            }
-                        }
-                    }
+                    "type": "trace",
+                    "link_type": "satisfies",
+                    "direction": "incoming",
+                    "title": "Children"
+                },
+                "verification": {
+                    "type": "trace",
+                    "link_type": "verifies",
+                    "direction": "incoming",
+                    "title": "Verification"
+                }
+            }
+        },
+        "risk_hazard_def": {
+            "type": "type_definition",
+            "fields": {
+                "id": {
+                    "type": "unique",
+                    "title": "ID",
+                    "prefix": "HAZ"
+                },
+                "title": {
+                    "type": "text",
+                    "title": "Title"
+                },
+                "description": {
+                    "type": "multiline_text",
+                    "title": "Description"
+                },
+                "hazard_type": {
+                    "type": "select",
+                    "title": "Hazard Type",
+                    "options": [
+                        "Electrical",
+                        "Mechanical",
+                        "Chemical",
+                        "Software",
+                        "General"
+                    ]
+                },
+                "severity": {
+                    "type": "select",
+                    "title": "Severity",
+                    "options": [
+                        "Critical",
+                        "Major",
+                        "Minor",
+                        "Negligible"
+                    ]
+                },
+                "p2": {
+                    "type": "select",
+                    "title": "P2 (Probability of Harm)",
+                    "options": [
+                        "Remote",
+                        "Occasional",
+                        "Probable",
+                        "Frequent"
+                    ]
+                },
+                "causes": {
+                    "type": "trace",
+                    "link_type": "causes",
+                    "direction": "incoming",
+                    "title": "Causes"
+                },
+                "harms": {
+                    "type": "trace",
+                    "link_type": "causes",
+                    "direction": "outgoing",
+                    "title": "Harms"
+                },
+                "mitigations": {
+                    "type": "trace",
+                    "link_type": "mitigates",
+                    "direction": "incoming",
+                    "title": "Mitigations"
+                }
+            }
+        },
+        "risk_cause_def": {
+            "type": "type_definition",
+            "fields": {
+                "id": {
+                    "type": "unique",
+                    "title": "ID",
+                    "prefix": "CAUSE"
+                },
+                "title": {
+                    "type": "text",
+                    "title": "Title"
+                },
+                "description": {
+                    "type": "multiline_text",
+                    "title": "Description"
+                },
+                "probability": {
+                    "type": "select",
+                    "title": "P1 (Probability of Cause)",
+                    "options": [
+                        "Remote",
+                        "Occasional",
+                        "Probable",
+                        "Frequent"
+                    ]
+                },
+                "hazards": {
+                    "type": "trace",
+                    "link_type": "causes",
+                    "direction": "outgoing",
+                    "title": "Hazards"
+                }
+            }
+        },
+        "risk_harm_def": {
+            "type": "type_definition",
+            "fields": {
+                "id": {
+                    "type": "unique",
+                    "title": "ID",
+                    "prefix": "HARM"
+                },
+                "title": {
+                    "type": "text",
+                    "title": "Title"
+                },
+                "severity": {
+                    "type": "select",
+                    "title": "Severity",
+                    "options": [
+                        "Critical",
+                        "Major",
+                        "Minor",
+                        "Negligible"
+                    ]
+                },
+                "clinical_rationale": {
+                    "type": "multiline_text",
+                    "title": "Clinical Rationale"
+                },
+                "notes": {
+                    "type": "multiline_text",
+                    "title": "Notes"
+                },
+                "hazards": {
+                    "type": "trace",
+                    "link_type": "causes",
+                    "direction": "incoming",
+                    "title": "Hazards"
+                }
+            }
+        },
+        "verification_activity_def": {
+            "type": "type_definition",
+            "fields": {
+                "id": {
+                    "type": "unique",
+                    "title": "ID",
+                    "prefix": "VER"
+                },
+                "title": {
+                    "type": "text",
+                    "title": "Title"
+                },
+                "description": {
+                    "type": "multiline_text",
+                    "title": "Description"
+                },
+                "method": {
+                    "type": "select",
+                    "title": "Method",
+                    "options": [
+                        "Test",
+                        "Analysis",
+                        "Review"
+                    ]
+                },
+                "procedure": {
+                    "type": "multiline_text",
+                    "title": "Procedure"
+                },
+                "setup": {
+                    "type": "multiline_text",
+                    "title": "Setup"
+                },
+                "configuration": {
+                    "type": "multiline_text",
+                    "title": "Configuration"
+                },
+                "category": {
+                    "type": "select",
+                    "title": "Category",
+                    "options": [
+                        "UnitTest",
+                        "Integration",
+                        "System",
+                        "Validation"
+                    ]
+                },
+                "verifies": {
+                    "type": "trace",
+                    "link_type": "verifies",
+                    "direction": "outgoing",
+                    "title": "Verifies"
+                },
+                "results": {
+                    "type": "trace",
+                    "link_type": "executes",
+                    "direction": "incoming",
+                    "title": "Results"
+                }
+            }
+        },
+        "verification_result_def": {
+            "type": "type_definition",
+            "fields": {
+                "id": {
+                    "type": "unique",
+                    "title": "ID",
+                    "prefix": "RES"
+                },
+                "title": {
+                    "type": "text",
+                    "title": "Title"
+                },
+                "verdict": {
+                    "type": "select",
+                    "title": "Verdict",
+                    "options": [
+                        "Pass",
+                        "Fail",
+                        "Inconclusive"
+                    ]
+                },
+                "evidence": {
+                    "type": "multiline_text",
+                    "title": "Evidence"
+                },
+                "executed_by": {
+                    "type": "text",
+                    "title": "Executed By"
+                },
+                "activity": {
+                    "type": "trace",
+                    "link_type": "executes",
+                    "direction": "outgoing",
+                    "title": "Activity"
                 }
             }
         }
     },
-    "risk_management": {
-        "type": "group",
-        "title": "Risk Management",
-        "children": {
-            "risk_matrix": {},
-            "hazardous situations": {},
-            "causes": {},
-            "harms": {}
+    "project_navigation": {
+        "requirements": {
+            "type": "group",
+            "title": "Requirements",
+            "children": {
+                "user_needs": {
+                    "type": "requirement_base",
+                    "title": "User Needs",
+                    "fields": {
+                        "id": {
+                            "prefix": "USR"
+                        }
+                    }
+                },
+                "system_requirements": {
+                    "type": "requirement_base",
+                    "title": "System Requirements",
+                    "fields": {
+                        "id": {
+                            "prefix": "SYS"
+                        }
+                    },
+                    "parent_types": [
+                        "user_needs"
+                    ]
+                }
+            }
+        },
+        "risk_management": {
+            "type": "group",
+            "title": "Risk Management",
+            "children": {
+                "hazards": {
+                    "type": "risk_hazard_def",
+                    "title": "Hazardous Situations"
+                },
+                "causes": {
+                    "type": "risk_cause_def",
+                    "title": "Causes"
+                },
+                "harms": {
+                    "type": "risk_harm_def",
+                    "title": "Harms"
+                }
+            }
+        },
+        "verification": {
+            "type": "group",
+            "title": "Verification",
+            "children": {
+                "activities": {
+                    "type": "verification_activity_def",
+                    "title": "Verification Activities"
+                },
+                "results": {
+                    "type": "verification_result_def",
+                    "title": "Verification Results"
+                }
+            }
         }
     },
-    "verification": {}
+    "settings": {
+        "enforce_single_parent": false,
+        "prevent_orphans_at_lower_levels": false
+    }
 }
