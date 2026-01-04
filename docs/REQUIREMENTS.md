@@ -120,18 +120,17 @@ The justification field helps stakeholders understand the rationale behind each 
 | **FR-PM-012** | The system SHALL provide a setting to prevent orphan requirements at lower levels | Medium | Ensures all non-top-level requirements are properly traced to parent requirements |
 | **FR-PM-013** | The system SHALL allow orphan requirements at the top level regardless of orphan prevention setting | High | Top-level requirements naturally have no parents and must be allowed |
 
-### 3.2 Requirement Levels
-The system shall support hierarchical requirement levels (e.g., Level 1: System, Level 2: Subsystem).
-Projects can define their own levels and hierarchy.
-Each level can have a parent level, defining the traceback structure.
-The system shall enforce that requirements at a lower level must trace to requirements at the immediate parent level (if configured).
+### 3.2 Configuration-Driven Definitions
+The system SHALL be fully configuration-driven, allowing projects to define their own artifact types, fields, and traceability rules via a JSON configuration file.
 
 | ID | Requirement | Priority | Justification |
 | :--- | :--- | :--- | :--- |
-| REQ-LEVEL-001 | The system shall allow users to define custom Requirement Levels for a project. | High | To adapt to different project needs. |
-| REQ-LEVEL-002 | The system shall allow defining a hierarchy for Requirement Levels (e.g. Level B is a child of Level A). | High | To enforce proper traceability flow. |
-| REQ-LEVEL-003 | The system shall prevent cyclic dependencies in Requirement Levels. | Medium | To maintain a valid hierarchy. |
-| REQ-LEVEL-004 | The system shall display requirements organized by their Level in the UI. | Medium | for better navigability. |
+| **FR-CFG-001** | The system SHALL allow defining arbitrary Artifact Types (e.g., Requirement, Risk, Test Case) in a project configuration file. | High | Enables the system to adapt to any domain or methodology without code changes. |
+| **FR-CFG-002** | The system SHALL allow defining custom fields for each Artifact Type (Text, Select, Multiline, etc.). | High | Projects require specific data attributes for different artifact types. |
+| **FR-CFG-003** | The system SHALL allow defining trace rules directly within Artifact Types using `trace_outgoing` and `trace_incoming` field types. | High | Simplifies configuration and keeps relationship definitions local to the artifact. |
+| **FR-CFG-004** | The system SHALL support "Project Templates" defined as JSON files that pre-populate the configuration. | High | Allows users to quickly start projects with standard configurations (e.g., "Standard V-Model"). |
+| **FR-CFG-005** | The system SHALL validate all artifacts against the active project configuration. | High | Ensures data integrity and adherence to the defined project model. |
+| **FR-CFG-006** | The system SHALL allow updating the configuration of an existing project (e.g., adding a new field or trace type). | High | Projects evolve, and the tool must support changing needs over time. |
 
 ### 3.3 Requirements Management
 
@@ -206,7 +205,8 @@ The system shall enforce that requirements at a lower level must trace to requir
 | **FR-TRC-007** | The system SHALL prevent creation of invalid trace relationships | Medium | Maintains data integrity and prevents logical errors |
 | **FR-TRC-008** | The system SHALL display traceability information for each artifact | High | Provides visibility into upstream and downstream impacts |
 | **FR-TRC-009** | The system SHALL support EXECUTES traces (Verification Result -> Verification Activity) | High | Links the execution record to the defined plan |
-| **FR-TRC-010** | The system SHALL support detailed Mitigates traces (Requirement -> Risk) | High | Explicitly links requirements to the risks they handle |
+| **FR-TRC-010** | The system SHALL support detailed Mitigates traces (Requirement -> Risk) defined as standard outgoing traces | High | Explicitly links requirements to the risks they handle |
+| **FR-TRC-011** | The system SHALL identify trace relationships by a shared `edge_type` key in the configuration | High | Ensures that incoming and outgoing traces are correctly paired |
 
 ### 3.6 Version Control
 

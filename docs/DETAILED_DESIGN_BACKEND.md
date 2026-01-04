@@ -106,185 +106,39 @@ class Trace(BaseModel):
 - Source and target IDs must reference existing artifacts
 - Type must be valid TraceType enum value
 
-#### BaseArtifact
+### 3.2 Core Models
+
+#### GenericArtifact
 ```python
-class BaseArtifact(BaseModel):
+class GenericArtifact(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    type: ArtifactType
+    type: str # References a defined ArtifactType in ProjectConfig
     title: str
     description: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.now)
-    updated_at: datetime = Field(default_factory=datetime.now)
-    attributes: Dict[str, Any] = Field(default_factory=dict)
+    created_at: datetime
+    updated_at: datetime
+    attributes: Dict[str, Any] = {} # Dynamic fields (severity, method, etc.)
+    
+    def validate_against_config(self, config: ProjectConfig):
+        # Check if type exists in definitions
+        # Validate required attributes based on fields definition
+        # Validate trace fields (trace_outgoing, trace_incoming) against definitions
+        pass
 ```
 
-**Purpose**: Base class for all artifact types.
-
-**Fields**:
-- `id`: Auto-generated UUID (immutable after creation)
-- `type`: Artifact type discriminator
-- `title`: Human-readable title (required)
-- `description`: Detailed description (optional)
-- `created_at`: Timestamp of creation (auto-generated)
-- `updated_at`: Timestamp of last modification (auto-updated)
-- `attributes`: Extensible key-value storage for custom fields
-
-### 3.3 Specialized Artifacts
-
-#### Requirement
-```python
-class Requirement(BaseArtifact):
-    type: ArtifactType = ArtifactType.REQUIREMENT
-    grouping_id: Optional[str] = None # ID of the RequirementLevel (retained as grouping_id for compatibility)
-    level: Optional[str] = None       # Level name
-    parent_ids: List[str] = []        # List of parent requirement IDs
-    justification: Optional[str] = None
-```
-
-**Purpose**: Represents a system requirement at any level.
-
-**Hierarchy**: Requirements can form parent-child relationships via `parent_id`.
-
-**Validation**: Parents must belong to the immediate parent level of the requirement's level.
-
-**Levels**: Associated with a `RequirementLevel` via `grouping_id`.
-
-#### RiskHazard
-```python
-class RiskHazard(BaseArtifact):
-    type: ArtifactType = ArtifactType.RISK_HAZARD
-    severity: Optional[str] = None    # e.g., "Catastrophic", "Critical", "Marginal"
-    p2: Optional[str] = None          # Probability of Hazard -> Harm
-    hazard_type: Optional[str] = None # e.g., "Electrical", "Mechanical"
-```
-
-**Purpose**: Represents an identified hazard or risk.
-
-**Severity**: Typically from a risk matrix (configurable per project).
-
-#### RiskCause
-```python
-class RiskCause(BaseArtifact):
-    type: ArtifactType = ArtifactType.RISK_CAUSE
-    probability: Optional[str] = None # e.g., "Frequent", "Probable", "Remote"
-```
-
-**Purpose**: Represents a cause that can lead to a hazard.
-
-**Probability**: Typically from a risk matrix (configurable per project).
-
-**Traceability**: Use CAUSES trace to link to RiskHazard.
-
-#### RiskHarm
-```python
-class RiskHarm(BaseArtifact):
-    type: ArtifactType = ArtifactType.RISK_HARM
-    severity: Optional[str] = None
-    clinical_rationale: Optional[str] = None
-```
-
-**Purpose**: Represents a potential harm resulting from a hazardous situation.
-
-**Fields**:
-- `severity`: Severity of the harm (e.g., S1, S2).
-- `clinical_rationale`: Medical/Clinical explanation of the harm.
-
-#### RiskMatrixArtifact
-```python
-class RiskMatrixArtifact(BaseArtifact):
-    type: ArtifactType = ArtifactType.RISK_MATRIX
-    cause_id: str
-    hazard_id: Optional[str] = None
-    harm_id: Optional[str] = None
-```
-
-**Purpose**: Represents a row in the Risk Matrix, linking Cause -> Hazard -> Harm.
-
-**Storage**: Stored in `risk_matrix.xml`.
-
-#### VerificationActivity
-```python
-class VerificationActivity(BaseArtifact):
-    type: ArtifactType = ArtifactType.VERIFICATION_ACTIVITY
-    method: VerificationMethod # (TEST, ANALYSIS, REVIEW)
-    procedure: Optional[str] # Test procedure or analysis method
-    setup: Optional[str] # Test setup or configuration
-    configuration: Optional[str]  # Hardware/Software config
-```
-
-**Purpose**: Represents a verification activity (test, analysis, or review).
-
-**Workflow**:
-1. Create verification activity with procedure and setup
-2. Execute verification by creating a `VerificationResult`
-3. Trace `VerificationResult` to `VerificationActivity` via `EXECUTES` link
-
-#### VerificationResult
-```python
-class VerificationResult(BaseArtifact):
-    type: ArtifactType = ArtifactType.VERIFICATION_RESULT
-    verdict: str # "Pass", "Fail", "Inconclusive"
-    evidence: Optional[str] = None # Logs, screenshots, file paths
-    executed_by: Optional[str] = None # User who executed the test
-    executed_at: datetime # Timestamp of execution (default: now)
-```
-
-**Purpose**: Records the outcome of a single execution of a Verification Activity.
-
-**Traceability**: Use EXECUTES trace to link to VerificationActivity.
-
-### 3.4 Project Models
-
-#### RequirementLevel
-```python
-class RequirementLevel(BaseModel):
-    id: str
-    name: str # e.g., "User Needs", "System Requirements"
-    description: str
-    parent_id: Optional[str] = None # hierarchy definition
-```
-
-**Purpose**: Defines a level in the requirement hierarchy.
-
-#### ProjectSettings
-```python
-class ProjectSettings(BaseModel):
-    enforce_single_parent: bool = False
-    prevent_orphans_at_lower_levels: bool = False
-```
+**Purpose**: A universal wrapper for all project artifacts.
+**Validation**: Validation is deferred to runtime checks against the `ProjectConfig` rather than Pydantic class definitions.
 
 #### ProjectConfig
 ```python
 class ProjectConfig(BaseModel):
     name: str
-    levels: List[RequirementLevel]
-    categories: Dict[str, List[str]]
-    settings: ProjectSettings
-    risk_matrix: Dict[str, Any] = {}
-    hazard_types: List[str] = ["Electrical", "Mechanical", "Chemical", "Software", "General"]
+    definitions: Dict[str, Dict] # Schema definitions for artifacts
+    project_navigation: Dict[str, Any] # Menu structure
+    settings: Dict[str, Any] # Global settings
 ```
 
-**Purpose**: Project-wide configuration and settings.
-
-**Validation**:
-- Name must be 1-100 characters, alphanumeric + underscores/hyphens
-- Levels list defines valid requirement levels and their hierarchy order.
-- Risk matrix is extensible for future risk assessment features
-
-#### ProjectState
-```python
-class ProjectState(BaseModel):
-    config: ProjectConfig
-    artifacts: Dict[str, BaseArtifact]  # Keyed by artifact ID
-    traces: List[Trace]
-```
-
-**Purpose**: Complete snapshot of project data.
-
-**Usage**: 
-- Loaded from XML files by storage layer
-- Passed to API endpoints for manipulation
-- Saved back to XML files
+**Purpose**: Represents the loaded state of `project.json`. See [PROJECT_CONFIGURATION.md](PROJECT_CONFIGURATION.md) for full schema details.
 
 ---
 
@@ -326,9 +180,8 @@ def save_draft(self, state: ProjectState):
 **Process**:
 1. Serialize `ProjectConfig` to `project.xml`
 2. Serialize each artifact to `artifacts/{uuid}.xml`
-3. Serialize `RiskMatrixArtifact`s to `risk_matrix.xml`
-4. Serialize all other traces to `traces.xml`
-5. Write files to disk (no Git commit)
+3. Serialize all other traces to `traces.xml`
+4. Write files to disk (no Git commit)
 
 **XML Serialization**:
 - Uses `xml.etree.ElementTree` for XML generation
@@ -578,6 +431,11 @@ def create_artifact(
     # Load project state
     # Validate artifact ID is unique
     # Add artifact to state
+    # Process Trace Fields:
+        # For each field of type 'trace_outgoing':
+            # Create/Update Trace(source=self, target=value, type=edge_type)
+        # For each field of type 'trace_incoming':
+            # Create/Update Trace(source=value, target=self, type=edge_type)
     # Save draft (no commit)
 ```
 
@@ -618,6 +476,9 @@ def update_artifact(project_name: str, artifact_id: str, artifact: ...):
         # Update ID in state.artifacts (del old, add new)
         # Update all Traces referencing old ID (source_id or target_id)
     # Update artifact fields
+    # Process Trace Fields (Atomic Update):
+        # Remove existing traces of specific edge_types originating from/to this artifact
+        # Re-create traces based on new field values (trace_outgoing/trace_incoming)
     # Save draft
 ```
 

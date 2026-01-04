@@ -219,47 +219,35 @@ const handleCreateProject = async (e) => {
 
 **File**: `src/pages/dashboard/ProjectDashboard.jsx`
 
-**Purpose**: Project overview with sidebar navigation including expandable requirements tree.
+**Purpose**: Project overview with sidebar navigation.
 
-**State**:
-```jsx
-const [projectData, setProjectData] = useState(null);
-const [requirementsExpanded, setRequirementsExpanded] = useState(true);
-```
+**Key Change**:
+- Sidebar navigation is now **dynamic**, generated from `projectData.config.project_navigation`.
 
-**API Integration**:
-```jsx
-// Fetch project data on mount or when projectName changes
-useEffect(() => {
-  fetch(`http://localhost:8000/api/projects/${projectName}`)
-    .then(res => res.json())
-    .then(data => setProjectData(data))
-    .catch(err => console.error('Error fetching project:', err));
-}, [projectName]);
-```
+### 5.4 Dynamic UI Components
 
-**Sidebar Navigation**:
-- **Overview**: Link to project root
-- **Requirements Tree**: Expandable section listing all requirement groupings
-- **Risk Management**: Link to Risk view
-- **Verification**: Link to Verification view
-- **Settings**: Link to Project Settings
+#### 5.4.1 ConfigContext
+- **File**: `src/contexts/ConfigContext.jsx`
+- **Purpose**: Provides the active `projectConfig` to all child components.
+- **Usage**: Components use `useConfig()` to access definitions and navigation structure.
 
-**Structure**:
-```jsx
-<div className="dashboard-container">
-    <aside className="dashboard-sidebar">
-        {/* Navigation Links */}
-    </aside>
-    <main className="dashboard-content">
-        <Routes>
-             {/* Child Routes */}
-        </Routes>
-    </main>
-</div>
-```
+#### 5.4.2 GenericArtifactView
+- **File**: `src/components/common/GenericArtifactView.jsx`
+- **Purpose**: A universal view for displaying lists or trees of any artifact type.
+- **Props**: `type` (e.g., "requirement"), `viewMode` (list/tree/matrix).
+- **Behavior**:
+  - Fetches artifacts of the specified type.
+  - Renders columns dynamically based on `config.definitions[type].fields`.
+  - Handles sorting, filtering, and pagination.
 
-**Styling**: Sidebar layout with main content area.
+#### 5.4.3 GenericFormModal
+- **File**: `src/components/common/GenericFormModal.jsx`
+- **Purpose**: Renders a form for creating/editing any artifact.
+- **Behavior**:
+  - Reads `config.definitions[type].fields`.
+  - For each field, renders the appropriate input (Text, Select, Textarea).
+  - Handles validation based on field definition (required, etc.).
+
 
 #### 5.4.1 TracePicker
 Reusable component for selecting and linking artifacts.
@@ -340,64 +328,11 @@ Reusable standardized wrapper for modal forms, built on top of `Modal`.
 
 ---
 
-### 5.6 RiskView Component
-
-**File**: `src/pages/risks/RiskView.jsx`
-
-**Purpose**: Display and manage risk hazards and causes.
-
-**State**:
-```jsx
-const [hazards, setHazards] = useState([]);
-const [causes, setCauses] = useState([]);
-const [showCreateHazard, setShowCreateHazard] = useState(false);
-const [showCreateCause, setShowCreateCause] = useState(false);
-```
-
-**Data Processing**:
-```jsx
-useEffect(() => {
-  if (projectData?.artifacts) {
-    const h = Object.values(projectData.artifacts)
-      .filter(a => a.type === 'risk_hazard');
-    const c = Object.values(projectData.artifacts)
-      .filter(a => a.type === 'risk_cause');
-    setHazards(h);
-    setCauses(c);
-  }
-}, [projectData]);
-```
-
-**Create Hazard/Cause**: Similar pattern to RequirementsView.
-
-**UI Elements**:
-- **Hazards Section**: List of risk hazards with severity
-- **Causes Section**: List of risk causes with probability
-- **Create Forms**: Separate forms for hazards and causes
-- **Trace Display**: Show CAUSES traces linking causes to hazards
-
-**State**:
-```jsx
-const [activeTab, setActiveTab] = useState('matrix'); // 'matrix', 'hazards', 'causes', 'harms'
-const [hazards, setHazards] = useState([]); // Computed from artifacts
-const [causes, setCauses] = useState([]);   // Computed from artifacts
-const [harms, setHarms] = useState([]);     // Computed from artifacts
-```
-
-**UI Elements**:
-- **Matrix Tab (CMT)**: Combined Mitigation Table. Displays Cause (P1), Hazardous Situation (P2), Effect / Harm, and linked Mitigations.
-- **RiskEntryModal**: A 3-step wizard (Cause -> Hazard -> Harm) for creating fully linked risk chains in a single workflow.
-- **Hazards Tab**: List view for Hazardous Situations (similar to Requirements tree).
-- **Causes Tab**: List view for Causes.
-- **Harms Tab**: List view for Harms (Severity, Clinical Rationale).
-- **Modal Forms**: Uses `RiskFormModal` with `TracePicker` for trace management.
-- **Editable IDs**: Forms include an "ID" field allowing users to define or rename the Unique ID.
-- **Header Actions**: "Add" buttons are placed *before* the section title, styled as icon-only `+` buttons.
-- **Modal Forms**: Uses `RiskFormModal` with `TracePicker` for trace management.
-- **Fields**: Hazard Type, Severity, P2 (Probability of Harm).
-- **Notes Handling**: The `description` field is used to store "Notes", and is exposed via a collapsible toggle in the UI (same pattern as Requirements).
-
-**Styling**: Tabbed interface with grid layout for cards and table for matrix.
+### 5.6 Risk Management
+Risk Management is now handled via **GenericArtifactView** configured with `risk_record_def`.
+- **Matrix View**: Configured as a table view of `risk_record_def` artifacts.
+- **Hazards/Causes/Harms**: Configured as list views of their respective artifact types.
+- **Traceability**: Handled via generic trace fields defined in `project.json`.
 
 ---
 

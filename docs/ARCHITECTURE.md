@@ -35,13 +35,14 @@ graph TB
         ProjectAPI[Projects API<br/>app/api/projects.py]
         ArtifactAPI[Artifacts API<br/>app/api/artifacts.py]
         AIAPI[AI API<br/>app/api/ai.py]
-        Models[Data Models<br/>app/core/models.py]
+        Models[Generic Models<br/>app/core/models.py]
+        Validator[Config Validator]
     end
     
     subgraph "Data Layer"
         Storage[Git Storage<br/>app/core/storage.py]
         Git[Git Repository]
-        XML[XML Files]
+        Files[JSON Config & XML Artifacts]
     end
     
     Browser --> ASIG
@@ -53,11 +54,12 @@ graph TB
     API --> AIAPI
     ProjectAPI --> Models
     ArtifactAPI --> Models
+    ArtifactAPI --> Validator
     AIAPI --> Models
     ProjectAPI --> Storage
     ArtifactAPI --> Storage
     Storage --> Git
-    Git --> XML
+    Git --> Files
 ```
 
 ### 2.2 Deployment Models
@@ -210,99 +212,50 @@ graph LR
 classDiagram
     class BaseArtifact {
         +String id
-        +ArtifactType type
+        +String type
         +String title
         +String description
         +DateTime created_at
         +DateTime updated_at
+    }
+
+    class GenericArtifact {
         +Dict attributes
-    }
-    
-    class Requirement {
-        +String level
-        +List~String~ parent_ids
-        +String justification
-    }
-    
-    class RiskHazard {
-        +String severity
-        +String p2
-        +String hazard_type
-    }
-    
-    class RiskCause {
-        +String probability
-    }
-
-    class RiskHarm {
-        +String severity
-        +String clinical_rationale
-    }
-
-    class RiskMatrixArtifact {
-        +String cause_id
-        +String hazard_id
-        +String harm_id
-    }
-    
-    class VerificationActivity {
-        +VerificationMethod method
-        +String procedure
-        +String setup
-        +String configuration
-    }
-
-    class VerificationResult {
-        +String verdict
-        +String evidence
-        +String executed_by
-        +DateTime executed_at
+        +validate(config)
     }
     
     class Trace {
         +String source_id
         +String target_id
-        +TraceType type
+        +String type
         +String description
-    }
-    
-    class ProjectState {
-        +ProjectConfig config
-        +Dict~String,BaseArtifact~ artifacts
-        +List~Trace~ traces
-    }
-    
-    class RequirementLevel {
-        +String id
-        +String name
-        +String description
-        +String parent_id
-    }
-    
-    class ProjectSettings {
-        +Boolean enforce_single_parent
-        +Boolean prevent_orphans_at_lower_levels
     }
     
     class ProjectConfig {
         +String name
-        +List~RequirementLevel~ levels
-        +Dict risk_matrix
-        +ProjectSettings settings
+        +Dict definitions
+        +Dict project_navigation
+        +Dict settings
     }
     
-    BaseArtifact <|-- Requirement
-    BaseArtifact <|-- RiskHazard
-    BaseArtifact <|-- RiskCause
-    BaseArtifact <|-- RiskHarm
-    BaseArtifact <|-- RiskMatrixArtifact
-    BaseArtifact <|-- VerificationActivity
-    BaseArtifact <|-- VerificationResult
-    ProjectState --> ProjectConfig
-    ProjectState --> BaseArtifact
-    ProjectState --> Trace
-    ProjectConfig --> RequirementLevel
-    ProjectConfig --> ProjectSettings
+    class ArtifactDefinition {
+        +String type
+        +String prefix
+        +Dict fields
+    }
+
+    class FieldDefinition {
+        +String type
+        +String title
+        +List options
+        +String target (for trace_outgoing)
+        +String source (for trace_incoming)
+        +String edge_type
+    }
+    
+    BaseArtifact <|-- GenericArtifact
+    ProjectConfig --> "many" ArtifactDefinition
+    ArtifactDefinition --> "many" FieldDefinition
 ```
 
 ### 4.2 Traceability Model
@@ -470,8 +423,7 @@ projects_data/
     ├── .git/                    # Git repository
     ├── project.xml              # Project configuration
     ├── traces.xml               # General trace relationships
-    ├── risk_matrix.xml          # Risk Matrix (Cause-Hazard-Harm) relationships
-    ├── artifacts/               # Artifact storage
+    ├── artifacts/               # Artifact storage (all types including risks)
     │   ├── {uuid-1}.xml
     │   ├── {uuid-2}.xml
     │   └── ...

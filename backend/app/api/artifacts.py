@@ -1,8 +1,8 @@
 import os
 import logging
 from fastapi import APIRouter, HTTPException, Body
-from typing import List, Union
-from app.core.models import ProjectState, BaseArtifact, Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult, Trace, ArtifactType
+from typing import List, Union, Dict
+from app.core.models import ProjectState, GenericArtifact, Trace, ProjectConfig
 from app.core.storage import GitStorage
 
 # Configure logging
@@ -18,7 +18,6 @@ def get_storage(project_name: str) -> GitStorage:
     try:
         project_path = os.path.join(PROJECTS_ROOT, project_name)
         if not os.path.exists(project_path):
-            logger.warning(f"Project not found: {project_name}")
             raise HTTPException(status_code=404, detail=f"Project '{project_name}' not found")
         return GitStorage(project_path)
     except HTTPException:
@@ -27,266 +26,243 @@ def get_storage(project_name: str) -> GitStorage:
         logger.error(f"Error accessing project {project_name}: {str(e)}")
         raise HTTPException(status_code=500, detail="Internal server error accessing project")
 
-def validate_requirement(requirement: Requirement, state: ProjectState) -> None:
-    """Validate requirement based on project settings.
+def validate_artifact_against_config(artifact: GenericArtifact, config: ProjectConfig, state: ProjectState) -> None:
+    """Validate artifact against generic project configuration."""
     
-    Raises HTTPException if validation fails.
-    """
-    settings = state.config.settings
+    # 1. Validate Type
+    if artifact.type not in config.definitions:
+        # Check standard types fallback if definitions empty? No, completely dynamic now.
+        if artifact.type not in ["requirement", "risk_hazard", "risk_cause", "risk_harm", "risk_matrix", "verification_activity", "verification_result"]:
+             # If definitions are loaded, strict check
+            if config.definitions:
+                 raise HTTPException(status_code=400, detail=f"Unknown artifact type: {artifact.type}")
     
-    # Consolidate parent_id and parent_ids
-    parent_ids = requirement.parent_ids.copy() if requirement.parent_ids else []
-    if requirement.parent_id and requirement.parent_id not in parent_ids:
-        parent_ids.append(requirement.parent_id)
+    definition = config.definitions.get(artifact.type, {})
+    
+    # 2. Check Required Fields (Basic check if defined in config)
+    # definition might start with "fields": [...]
+    # fields = definition.get("fields", [])
+    # for field in fields:
+    #     if field.get("required") and field["id"] not in artifact.attributes:
+    #         raise HTTPException(status_code=400, detail=f"Missing required field: {field['id']}")
+    
+    # 3. Hierarchy Validation (Parents)
+    # The new config uses "parents": { "target": "user_needs" } or similar structure
+    # This is complex to validate generically without strict schema knowledge.
+    # For now, we will trust the frontend/config to some degree but check basic existence
+    
+    parent_ids = artifact.attributes.get("parent_ids", [])
+    # Supports single parent_id attribute too
+    if "parent_id" in artifact.attributes and artifact.attributes["parent_id"]:
+         if artifact.attributes["parent_id"] not in parent_ids:
+             parent_ids.append(artifact.attributes["parent_id"])
+    
+    for pid in parent_ids:
+        if pid not in state.artifacts:
+            raise HTTPException(status_code=400, detail=f"Parent artifact {pid} not found")
 
-    # Resolve grouping_id if missing but level is present (Backward compatibility)
-    if not requirement.grouping_id and requirement.level:
-        # Find grouping by name in levels
-        found_group = next((g for g in state.config.levels if g.name == requirement.level), None)
-        # Fallback to legacy groupings if needed (unlikely if strictly using levels now)
-        if not found_group and state.config.groupings:
-             found_group = next((g for g in state.config.groupings if g.name == requirement.level), None)
-        
-        if found_group:
-            requirement.grouping_id = found_group.id
-    
-    # Validate grouping_id
-    current_grouping = None
-    if requirement.grouping_id:
-        current_grouping = next((g for g in state.config.levels if g.id == requirement.grouping_id), None)
-        if not current_grouping and state.config.groupings:
-             current_grouping = next((g for g in state.config.groupings if g.id == requirement.grouping_id), None)
-        
-        if not current_grouping:
-             raise HTTPException(status_code=400, detail=f"Invalid requirement grouping ID: {requirement.grouping_id}")
-        # Sync level name for backward compatibility
-        requirement.level = current_grouping.name
-    elif requirement.level:
-         raise HTTPException(status_code=400, detail=f"Invalid requirement level: {requirement.level}")
-    else:
-        raise HTTPException(status_code=400, detail="Requirement must have a grouping (level)")
-    
-    # Calculate is_top_level early for multiple validations
-    is_top_level = False
-    if current_grouping:
-        # In new RequirementLevel system, top-level means parent_id is None
-        is_top_level = not current_grouping.parent_id
-        
-        # In legacy system (numeric level), top-level is 1 (or min)
-        if hasattr(current_grouping, 'level') and isinstance(current_grouping.level, int):
-             min_level = min((g.level for g in state.config.groupings), default=1)
-             is_top_level = current_grouping.level == min_level
+    # 4. Validate Trace Fields
+    definition = config.definitions.get(artifact.type, {})
+    for field_key, field_def in definition.get("fields", {}).items():
+        if field_def.get("type") in ["trace_outgoing", "trace_incoming"]:
+            # Basic validation that value is list or string
+            val = artifact.attributes.get(field_key)
+            if val is not None and not isinstance(val, (str, list)):
+                 raise HTTPException(status_code=400, detail=f"Invalid format for trace field {field_key}")
 
-    # Validate single parent enforcement
-    if settings.enforce_single_parent and len(parent_ids) > 1:
-        raise HTTPException(
-            status_code=400,
-            detail="Project settings enforce single parent per requirement. This requirement has multiple parents."
-        )
-    
-    # Validate orphan prevention
-    if settings.prevent_orphans_at_lower_levels and current_grouping:
-        # If not top-level and has no parents, it's an orphan
-        if not is_top_level and len(parent_ids) == 0:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Project settings prevent orphan requirements at lower levels. Requirements at level '{current_grouping.name}' must have at least one parent."
-            )
-    
-    # Validate parent IDs exist
-    for parent_id in parent_ids:
-        if parent_id not in state.artifacts:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Parent requirement '{parent_id}' not found"
-            )
-        parent = state.artifacts[parent_id]
-        if not isinstance(parent, Requirement):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Parent '{parent_id}' is not a requirement"
-            )
-        
-        # Validate strict parent hierarchy (FR-REQ-013)
-        # Parent must be in the level pointed to by current_grouping.parent_id
-        if current_grouping and current_grouping.parent_id:
-             # Logic to determine parent's level ID
-             parent_level_id = parent.grouping_id
-             
-             # If parent uses legacy 'level' name, try to resolve it
-             if not parent_level_id and parent.level:
-                 found_level = next((g for g in state.config.levels if g.name == parent.level), None)
-                 if found_level:
-                     parent_level_id = found_level.id
-            
-             if parent_level_id != current_grouping.parent_id:
-                  raise HTTPException(
-                      status_code=400,
-                      detail=f"Invalid parent level for parent '{parent.title}'. Expected parent from level ID '{current_grouping.parent_id}' but found '{parent_level_id}'."
-                  )
-        elif is_top_level:
-            # Top level requirements should not have parents
-            if len(parent_ids) > 0:
-                 raise HTTPException(
-                    status_code=400,
-                    detail="Top-level requirements cannot have parents."
-                )
-
-@router.post("/{project_name}/artifacts", response_model=Union[Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult, BaseArtifact])
-def create_artifact(project_name: str, artifact: Union[Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult] = Body(...)):
+@router.post("/{project_name}/artifacts", response_model=GenericArtifact)
+def create_artifact(project_name: str, artifact: GenericArtifact = Body(...)):
     """Create a new artifact in the project."""
     try:
         logger.info(f"Creating artifact in project {project_name}: {artifact.type}")
         with get_storage(project_name) as storage:
             state = storage.load_project()
             
-            # Validate artifact doesn't already exist
             if artifact.id in state.artifacts:
-                logger.warning(f"Artifact {artifact.id} already exists in project {project_name}")
                 raise HTTPException(status_code=400, detail="Artifact with this ID already exists")
             
-            # Validate requirements based on project settings
-            if isinstance(artifact, Requirement) and artifact.type == ArtifactType.REQUIREMENT:
-                validate_requirement(artifact, state)
+            validate_artifact_against_config(artifact, state.config, state)
+
+            # Auto-create traces from attributes based on config
+            definition = state.config.definitions.get(artifact.type, {})
+            fields = definition.get("fields", {})
             
+            for field_key, field_def in fields.items():
+                field_type = field_def.get("type")
+                if field_type in ["trace_outgoing", "trace_incoming"] and field_key in artifact.attributes:
+                    edge_type = field_def.get("edge_type")
+                    if not edge_type: continue
+                    
+                    values = artifact.attributes[field_key]
+                    if not isinstance(values, list):
+                        values = [values] if values else []
+                    
+                    for val in values:
+                        if not val: continue
+                        
+                        src = artifact.id if field_type == "trace_outgoing" else val
+                        tgt = val if field_type == "trace_outgoing" else artifact.id
+                        
+                        # Check if trace exists
+                        exists = any(t for t in state.traces if t.source_id == src and t.target_id == tgt and t.type == edge_type)
+                        if not exists:
+                            new_trace = Trace(source_id=src, target_id=tgt, type=edge_type)
+                            state.traces.append(new_trace)
+                            logger.info(f"Auto-created trace: {src} -> {tgt} ({edge_type})")
+
             state.artifacts[artifact.id] = artifact
             storage.save_draft(state)
         
-        logger.info(f"Successfully created artifact {artifact.id} in project {project_name}")
         return artifact
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error creating artifact in project {project_name}: {str(e)}")
+        logger.error(f"Error creating artifact: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to create artifact")
 
-@router.put("/{project_name}/artifacts/{artifact_id}", response_model=Union[Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult, BaseArtifact])
-def update_artifact(project_name: str, artifact_id: str, artifact: Union[Requirement, RiskHazard, RiskCause, RiskHarm, RiskMatrixArtifact, VerificationActivity, VerificationResult] = Body(...)):
+@router.put("/{project_name}/artifacts/{artifact_id}", response_model=GenericArtifact)
+def update_artifact(project_name: str, artifact_id: str, artifact: GenericArtifact = Body(...)):
     """Update an existing artifact."""
     try:
-        logger.info(f"Updating artifact {artifact_id} in project {project_name}")
+        logger.info(f"Updating artifact {artifact_id}")
         with get_storage(project_name) as storage:
             state = storage.load_project()
             
             if artifact_id not in state.artifacts:
-                logger.warning(f"Artifact {artifact_id} not found in project {project_name}")
                 raise HTTPException(status_code=404, detail=f"Artifact '{artifact_id}' not found")
             
             # Check for ID change (Renaming)
             if artifact.id != artifact_id:
-                logger.info(f"Renaming artifact {artifact_id} to {artifact.id}")
-                
-                # Check for collision
                 if artifact.id in state.artifacts:
-                    raise HTTPException(status_code=400, detail=f"New Artifact ID '{artifact.id}' already exists")
+                     raise HTTPException(status_code=400, detail=f"New Artifact ID '{artifact.id}' already exists")
                 
-                # Update Traces references
-                traces_updated_count = 0
+                # Update traces
                 for trace in state.traces:
-                    if trace.source_id == artifact_id:
-                        trace.source_id = artifact.id
-                        traces_updated_count += 1
-                    if trace.target_id == artifact_id:
-                        trace.target_id = artifact.id
-                        traces_updated_count += 1
+                    if trace.source_id == artifact_id: trace.source_id = artifact.id
+                    if trace.target_id == artifact_id: trace.target_id = artifact.id
                 
-                # Remove old artifact entry
                 del state.artifacts[artifact_id]
-                logger.info(f"Renamed artifact: updated {traces_updated_count} traces")
 
-            # Validate requirements based on project settings
-            if isinstance(artifact, Requirement) and artifact.type == ArtifactType.REQUIREMENT:
-                # Note: If renaming a parent requirement, children parent_ids are NOT currently updated.
-                # Renaming detailed logic for Requirements hierarchy is out of scope for "Risk" editable IDs request,
-                # but validation should still pass for the object itself.
-                validate_requirement(artifact, state)
-                
+            validate_artifact_against_config(artifact, state.config, state)
+
+            # Update Traces based on Config (Atomic Update per Field)
+            definition = state.config.definitions.get(artifact.type, {})
+            fields = definition.get("fields", {})
+            
+            for field_key, field_def in fields.items():
+                field_type = field_def.get("type")
+                if field_type in ["trace_outgoing", "trace_incoming"] and field_key in artifact.attributes:
+                    edge_type = field_def.get("edge_type")
+                    if not edge_type: continue
+                    
+                    # Get new desired values
+                    new_values = artifact.attributes[field_key]
+                    if not isinstance(new_values, list):
+                        new_values = [new_values] if new_values else []
+                    new_values_set = set(v for v in new_values if v) # Filter empty
+                    
+                    # Identify existing traces managed by this field
+                    # If outgoing: source=self, type=edge_type
+                    # If incoming: target=self, type=edge_type
+                    existing_traces = []
+                    for t in state.traces:
+                        if t.type == edge_type:
+                            if field_type == "trace_outgoing" and t.source_id == artifact.id:
+                                existing_traces.append(t)
+                            elif field_type == "trace_incoming" and t.target_id == artifact.id:
+                                existing_traces.append(t)
+                    
+                    # 1. Remove traces that are no longer in new_values
+                    for t in existing_traces:
+                        other_id = t.target_id if field_type == "trace_outgoing" else t.source_id
+                        if other_id not in new_values_set:
+                            state.traces.remove(t)
+                            logger.info(f"Removed stale trace: {t.source_id} -> {t.target_id} ({edge_type})")
+                    
+                    # 2. Add new traces
+                    existing_other_ids = {t.target_id if field_type == "trace_outgoing" else t.source_id for t in existing_traces}
+                    
+                    for val in new_values_set:
+                        if val not in existing_other_ids:
+                             src = artifact.id if field_type == "trace_outgoing" else val
+                             tgt = val if field_type == "trace_outgoing" else artifact.id
+                             
+                             new_trace = Trace(source_id=src, target_id=tgt, type=edge_type)
+                             state.traces.append(new_trace)
+                             logger.info(f"Auto-created trace (update): {src} -> {tgt} ({edge_type})")
+
             state.artifacts[artifact.id] = artifact
             storage.save_draft(state)
         
-        logger.info(f"Successfully updated artifact {artifact_id} in project {project_name}")
         return artifact
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error updating artifact {artifact_id} in project {project_name}: {str(e)}")
+        logger.error(f"Error updating artifact: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to update artifact")
 
 @router.delete("/{project_name}/artifacts/{artifact_id}")
 def delete_artifact(project_name: str, artifact_id: str):
-    """Delete an artifact and all its associated traces."""
+    """Delete an artifact and associated traces."""
     try:
-        logger.info(f"Deleting artifact {artifact_id} from project {project_name}")
         with get_storage(project_name) as storage:
             state = storage.load_project()
             
             if artifact_id not in state.artifacts:
-                logger.warning(f"Artifact {artifact_id} not found in project {project_name}")
-                raise HTTPException(status_code=404, detail=f"Artifact '{artifact_id}' not found")
+                raise HTTPException(status_code=404, detail="Artifact not found")
             
-            # Count traces that will be removed
-            traces_to_remove = [t for t in state.traces if t.source_id == artifact_id or t.target_id == artifact_id]
-            
-            del state.artifacts[artifact_id]
+            traces_before = len(state.traces)
             state.traces = [t for t in state.traces if t.source_id != artifact_id and t.target_id != artifact_id]
+            del state.artifacts[artifact_id]
             
             storage.save_draft(state)
-        logger.info(f"Successfully deleted artifact {artifact_id} and {len(traces_to_remove)} associated traces")
-        return {"status": "success", "traces_removed": len(traces_to_remove)}
+            
+        removed_count = traces_before - len(state.traces)
+        return {"status": "success", "traces_removed": removed_count}
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error deleting artifact {artifact_id} from project {project_name}: {str(e)}")
+        logger.error(f"Error deleting artifact: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to delete artifact")
 
 @router.post("/{project_name}/traces", response_model=Trace)
 def create_trace(project_name: str, trace: Trace):
-    """Create a traceability link between two artifacts."""
+    """Create a traceability link."""
     try:
-        logger.info(f"Creating trace in project {project_name}: {trace.source_id} -> {trace.target_id} ({trace.type})")
         with get_storage(project_name) as storage:
             state = storage.load_project()
             
-            # Validate IDs
             if trace.source_id not in state.artifacts:
-                logger.warning(f"Source artifact {trace.source_id} not found in project {project_name}")
-                raise HTTPException(status_code=400, detail=f"Source artifact '{trace.source_id}' not found")
+                 raise HTTPException(status_code=400, detail="Source artifact not found")
             if trace.target_id not in state.artifacts:
-                logger.warning(f"Target artifact {trace.target_id} not found in project {project_name}")
-                raise HTTPException(status_code=400, detail=f"Target artifact '{trace.target_id}' not found")
+                 raise HTTPException(status_code=400, detail="Target artifact not found")
             
-            # Check for duplicate traces
-            for existing_trace in state.traces:
-                if (existing_trace.source_id == trace.source_id and 
-                    existing_trace.target_id == trace.target_id and 
-                    existing_trace.type == trace.type):
-                    logger.warning(f"Duplicate trace detected in project {project_name}")
-                    raise HTTPException(status_code=400, detail="This trace already exists")
+            # Check duplicates
+            for t in state.traces:
+                if t.source_id == trace.source_id and t.target_id == trace.target_id and t.type == trace.type:
+                     raise HTTPException(status_code=400, detail="Trace already exists")
+
+            # Validate Trace Type against Config Rules (optional but good)
+            # if trace.type not in state.config.trace_types: ... warn?
             
             state.traces.append(trace)
             storage.save_draft(state)
-        logger.info(f"Successfully created trace in project {project_name}")
         return trace
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error creating trace in project {project_name}: {str(e)}")
+        logger.error(f"Error creating trace: {str(e)}")
         raise HTTPException(status_code=500, detail="Failed to create trace")
 
 @router.post("/{project_name}/commit")
 def commit_changes(project_name: str, message: str = Body(..., embed=True)):
-    """Commit all pending changes to Git repository."""
+    """Commit changes."""
     try:
         if not message or not message.strip():
-            raise HTTPException(status_code=400, detail="Commit message cannot be empty")
-        
-        logger.info(f"Committing changes to project {project_name}: {message}")
+            raise HTTPException(status_code=400, detail="Message empty")
         with get_storage(project_name) as storage:
             storage.commit(message)
-        logger.info(f"Successfully committed changes to project {project_name}")
         return {"status": "committed", "message": message}
-    except HTTPException:
-        raise
     except Exception as e:
-        logger.error(f"Error committing changes to project {project_name}: {str(e)}")
-        raise HTTPException(status_code=500, detail="Failed to commit changes")
+        logger.error(f"Error committing: {str(e)}")
+        raise HTTPException(status_code=500, detail="Commit failed")

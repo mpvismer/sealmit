@@ -1,0 +1,93 @@
+.generic-view {
+    padding: var(--spacing-6);
+}
+
+.view-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--spacing-6);
+}
+
+.view-header h1 {
+    font-size: var(--font-size-2xl);
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.create-btn {
+    padding: var(--spacing-2) var(--spacing-4);
+    background-color: var(--color-primary);
+    color: white;
+    border: none;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.create-btn:hover {
+    background-color: var(--color-primary-dark);
+}
+
+.artifact-table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: var(--color-surface);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+}
+
+.artifact-table th,
+.artifact-table td {
+    padding: var(--spacing-3) var(--spacing-4);
+    text-align: left;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.artifact-table th {
+    background-color: var(--color-background-subtle);
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    font-size: var(--font-size-sm);
+}
+
+.artifact-table td {
+    color: var(--color-text-primary);
+    font-size: var(--font-size-sm);
+}
+
+.empty-state {
+    text-align: center;
+    color: var(--color-text-tertiary);
+    padding: var(--spacing-8);
+}
+
+.action-btn {
+    padding: 4px 8px;
+    margin-right: 4px;
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.action-btn:hover {
+    background-color: var(--color-background-hover);
+}
+
+.delete-btn {
+    padding: 4px 8px;
+    background: none;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--color-error);
+}
+
+.delete-btn:hover {
+    background-color: var(--color-error-bg);
+    border-color: var(--color-error);
+}
