@@ -31,21 +31,19 @@ def validate_artifact_against_config(artifact: GenericArtifact, config: ProjectC
     
     # 1. Validate Type
     if artifact.type not in config.definitions:
-        # Check standard types fallback if definitions empty? No, completely dynamic now.
-        if artifact.type not in ["requirement", "risk_hazard", "risk_cause", "risk_harm", "risk_matrix", "verification_activity", "verification_result"]:
-             # If definitions are loaded, strict check
-            if config.definitions:
-                 raise HTTPException(status_code=400, detail=f"Unknown artifact type: {artifact.type}")
+        raise HTTPException(status_code=400, detail=f"Unknown artifact type: {artifact.type}")
     
     definition = config.definitions.get(artifact.type, {})
     
     # 2. Check Required Fields (Basic check if defined in config)
     # definition might start with "fields": [...]
-    # fields = definition.get("fields", [])
-    # for field in fields:
-    #     if field.get("required") and field["id"] not in artifact.attributes:
-    #         raise HTTPException(status_code=400, detail=f"Missing required field: {field['id']}")
-    
+    fields = definition.get("fields", [])
+    for name, attribs in fields.items:
+        if attribs.get("required") or attribs.get("unique"):
+            if name not in artifact.fields:
+                raise HTTPException(status_code=400, detail=f"Missing required field: {name}")
+            # TODO validate the 
+
     # 3. Hierarchy Validation (Parents)
     # The new config uses "parents": { "target": "user_needs" } or similar structure
     # This is complex to validate generically without strict schema knowledge.

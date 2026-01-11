@@ -94,8 +94,9 @@ function CommitView() {
                 <div className="form-actions">
                     <button
                         type="submit"
-                        className="submit-btn"
+                        className="btn btn-primary"
                         disabled={committing || !commitMessage.trim()}
+                        style={{ width: '100%', padding: '12px', fontSize: '1rem' }}
                     >
                         {committing ? 'Committing...' : 'Commit to Repository'}
                     </button>

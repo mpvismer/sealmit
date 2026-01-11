@@ -171,17 +171,27 @@ function Layout() {
 **State**:
 ```jsx
 const [projects, setProjects] = useState([]);      // Array of project names
+const [templates, setTemplates] = useState([]);    // Array of available templates
+const [selectedTemplate, setSelectedTemplate] = useState(''); // Selected template file
 const [newProjectName, setNewProjectName] = useState('');  // Form input
 ```
 
 **API Integration**:
 ```jsx
-// Fetch projects on mount
+// Fetch projects and templates on mount
 useEffect(() => {
+  // Fetch Projects
   fetch('http://localhost:8000/api/projects/')
     .then(res => res.json())
-    .then(data => setProjects(data))
-    .catch(err => console.error('Error fetching projects:', err));
+    .then(data => setProjects(data));
+    
+  // Fetch Templates  
+  fetch('http://localhost:8000/api/projects/templates')
+    .then(res => res.json())
+    .then(data => {
+        setTemplates(data);
+        if (data.length > 0) setSelectedTemplate(data[0]);
+    });
 }, []);
 
 // Create new project
@@ -192,10 +202,7 @@ const handleCreateProject = async (e) => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ 
       name: newProjectName, 
-      groupings: [
-        { name: 'User', level: 1 },
-        { name: 'System', level: 2 }
-      ]
+      template: selectedTemplate || null
     })
   });
   if (res.ok) {
@@ -234,16 +241,22 @@ const handleCreateProject = async (e) => {
 #### 5.4.2 GenericArtifactView
 - **File**: `src/components/common/GenericArtifactView.jsx`
 - **Purpose**: A universal view for displaying lists or trees of any artifact type.
-- **Props**: `type` (e.g., "requirement"), `viewMode` (list/tree/matrix).
+- **Props**: `type` (e.g., "requirement"), `viewId` (from router).
 - **Behavior**:
   - Fetches artifacts of the specified type.
-  - Renders columns dynamically based on `config.definitions[type].fields`.
+  - Determines view mode (List vs Table) based on the `view` property in project navigation item (options: "table", "list").
+  - **List View (Default)**: Renders artifacts as cards.
+    - **Layout**: Left sidebar with vertical action icons (Edit, Delete).
+    - **Header**: Combined ID and Title (or Description if Title is missing).
+    - **Body**: dynamic fields.
+  - **Table View**: Renders artifacts in a dense table layout (if `view="table"`).
   - Handles sorting, filtering, and pagination.
 
 #### 5.4.3 GenericFormModal
 - **File**: `src/components/common/GenericFormModal.jsx`
 - **Purpose**: Renders a form for creating/editing any artifact.
 - **Behavior**:
+  - Wraps the form in `FormModal` to provide standard header, footer, and unsaved changes protection.
   - Reads `config.definitions[type].fields`.
   - For each field, renders the appropriate input (Text, Select, Textarea).
   - Handles validation based on field definition (required, etc.).
@@ -474,7 +487,9 @@ fetch('http://localhost:8000/api/...', {
 
 **File Pattern**: `ComponentName.jsx` + `ComponentName.css`
 
-**Global Styles**: `index.css` contains design system tokens and resets.
+**Global Styles**: `index.css` contains design system tokens, resets, and utility classes (e.g., `.btn`, `.btn-primary`).
+
+**Refactoring Note**: Component-specific styles should avoid redefining common elements like buttons. Use global utility classes to ensure consistency and reduce specificity overrides.
 
 ### 7.2 Design System (`index.css`)
 
@@ -636,6 +651,10 @@ No automated tests currently implemented.
 - API integration
 - Routing
 - Multi-component workflows
+- **Project Creation**:
+  - Template fetching and selection
+  - Creation payload verification
+  - Empty template handling
 
 **E2E Tests** (Playwright):
 - Complete user workflows
@@ -733,10 +752,10 @@ The following components are **fully implemented** and align with REQUIREMENTS.m
 
 #### ProjectList Component
 - ✅ Project listing from API
-- ✅ Project creation form
+- ✅ Project creation form with **template selection**
 - ✅ Navigation to project dashboard
 - ✅ Grid layout for projects
-- **Requirements**: FR-PM-001, FR-PM-002, FR-PM-004
+- **Requirements**: FR-PM-001, FR-PM-002, FR-PM-004, FR-PM-014
 
 #### ProjectDashboard Component
 - ✅ Tab-based navigation

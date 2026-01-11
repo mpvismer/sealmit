@@ -1,6 +1,6 @@
 from typing import List, Optional, Dict, Any, Union
 from enum import Enum
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 import uuid
 from datetime import datetime
 
@@ -11,16 +11,9 @@ class Trace(BaseModel):
     description: Optional[str] = None
 
 class GenericArtifact(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     type: str
-    title: str
-    description: Optional[str] = None
-    created_at: datetime = Field(default_factory=datetime.now)
-    updated_at: datetime = Field(default_factory=datetime.now)
-    attributes: Dict[str, Any] = Field(default_factory=dict)
-
-    class Config:
-        extra = "allow" # Allow extra fields if needed, or strictly use attributes
+    fields: Dict[str, Any] = Field(default_factory=dict)
+    model_config = ConfigDict(extra="allow") # Allow extra fields if needed, or strictly use attributes
 
 class ProjectConfig(BaseModel):
     name: str

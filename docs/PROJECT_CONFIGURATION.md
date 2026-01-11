@@ -104,7 +104,7 @@ Defines the sidebar menu structure and how artifacts are viewed.
 | `type` | `group` OR [ArtifactType] | `group` creates a folder. An Artifact Type ID displays a list of those artifacts. |
 | `title` | String | Label in the specific navigation menu. |
 | `children` | Object | (If `type` is `group`) Nested navigation items. |
-| `view` | `table` (default) | Optional. Specifies the visualization mode. |
+| `view` | `list` (default) or `table` | Optional. Specifies the visualization mode. |
 
 #### Example
 ```json
@@ -128,3 +128,12 @@ Global behavior configuration.
 | :--- | :--- | :--- |
 | `enforce_single_parent` | Boolean | If true, artifacts can only have one outgoing trace of a specific type. |
 | `prevent_orphans_at_lower_levels` | Boolean | If true, validation warns about artifacts missing parents. |
+
+## 6. Project Templates
+
+A project template is simply a JSON file (matching the structure of `project.json`) located in the `project_templates/` directory.
+
+When creating a new project using a template:
+1. The `definitions`, `trace_types` (if present, though now deprecated favor of fields), `project_navigation`, and `settings` are copied from the template.
+2. The user can override these settings via the Create Project API if needed.
+3. Common templates (e.g., "Medical Device", "Aerospace") can be pre-configured with industry-standard artifact types and traceability rules.

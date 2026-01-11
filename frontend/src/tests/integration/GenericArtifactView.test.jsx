@@ -30,7 +30,8 @@ const mockConfig = {
         'satisfies': { source: 'requirement_user', target: 'system_requirement' }
     },
     project_navigation: {
-        'req_user': { type: 'requirement_user', title: 'User Requirements' }
+        'req_user': { type: 'requirement_user', title: 'User Requirements' },
+        'req_user_table': { type: 'requirement_user', title: 'User Requirements Table', view: 'table' }
     }
 };
 
@@ -48,7 +49,7 @@ const mockArtifacts = {
     }
 };
 
-const renderWithContext = (ui) => {
+const renderWithContext = (ui, route = '/project/test/req_user') => {
     return render(
         <ProjectContext.Provider value={{
             project: { config: mockConfig, artifacts: mockArtifacts },
@@ -56,7 +57,7 @@ const renderWithContext = (ui) => {
             artifacts: mockArtifacts,
             refreshProject: vi.fn()
         }}>
-            <MemoryRouter initialEntries={['/project/test/req_user']}>
+            <MemoryRouter initialEntries={[route]}>
                 <Routes>
                     <Route path="/project/:projectName/:viewId" element={ui} />
                 </Routes>
@@ -66,14 +67,38 @@ const renderWithContext = (ui) => {
 };
 
 describe('GenericArtifactView', () => {
-    it('renders artifact list correctly', async () => {
+    it('renders artifact list (cards) correctly by default', async () => {
         renderWithContext(<GenericArtifactView />);
 
         await waitFor(() => {
             expect(screen.getByText('User Requirements')).toBeInTheDocument();
         });
 
-        // Check columns
+        // Check for list view specific classes
+        const listContainer = document.querySelector('.artifact-list');
+        expect(listContainer).toBeInTheDocument();
+
+        // Check content in cards - ID and Title are now separate elements
+        expect(screen.getByText('REQ-001')).toBeInTheDocument();
+        expect(screen.getByText('Login')).toBeInTheDocument();
+
+        // Ensure table headers are NOT present
+        expect(screen.queryByRole('columnheader', { name: 'ID' })).not.toBeInTheDocument();
+    });
+
+    it('renders artifact table when configured', async () => {
+        // Render with route pointing to the table-configured view
+        renderWithContext(<GenericArtifactView />, '/project/test/req_user_table');
+
+        await waitFor(() => {
+            expect(screen.getByText('User Requirements Table')).toBeInTheDocument();
+        });
+
+        // Check for table view specific classes
+        const tableContainer = document.querySelector('.artifact-table');
+        expect(tableContainer).toBeInTheDocument();
+
+        // Check columns (Table Headers)
         expect(screen.getByText('ID')).toBeInTheDocument();
         expect(screen.getByText('Title')).toBeInTheDocument();
 
@@ -82,7 +107,7 @@ describe('GenericArtifactView', () => {
         expect(screen.getByText('Login')).toBeInTheDocument();
     });
 
-    it('renders trace column with resolved title', async () => {
+    it('renders trace field with resolved title in List View', async () => {
         renderWithContext(<GenericArtifactView />);
 
         await waitFor(() => {

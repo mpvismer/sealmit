@@ -54,6 +54,29 @@
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-base: 200ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-slow: 300ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Compatibility Aliases */
+  --color-surface: var(--surface);
+  --color-background: var(--bg-primary);
+  --color-background-subtle: var(--bg-secondary);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-tertiary: var(--text-tertiary);
+  --color-border: var(--border-medium);
+  --color-primary: var(--primary);
+  --color-primary-light: var(--primary-light);
+
+  --spacing-1: var(--spacing-xs);
+  --spacing-2: var(--spacing-sm);
+  --spacing-3: 0.75rem;
+  --spacing-4: var(--spacing-md);
+  --spacing-5: 1.25rem;
+  --spacing-6: var(--spacing-lg);
+  --spacing-8: var(--spacing-xl);
+
+  --font-size-xs: 0.75rem;
+  --font-size-md: 1rem;
+  --font-size-2xl: 1.5rem;
 }
 
 * {

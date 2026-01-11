@@ -119,6 +119,7 @@ The justification field helps stakeholders understand the rationale behind each 
 | **FR-PM-011** | The system SHALL provide a setting to enforce single parent per requirement | Medium | Allows projects to enforce clean requirement hierarchies when desired |
 | **FR-PM-012** | The system SHALL provide a setting to prevent orphan requirements at lower levels | Medium | Ensures all non-top-level requirements are properly traced to parent requirements |
 | **FR-PM-013** | The system SHALL allow orphan requirements at the top level regardless of orphan prevention setting | High | Top-level requirements naturally have no parents and must be allowed |
+| **FR-PM-014** | The system SHALL allow users to select a configuration template during project creation | High | Simplifies project setup by starting with a pre-defined structure and settings |
 
 ### 3.2 Configuration-Driven Definitions
 The system SHALL be fully configuration-driven, allowing projects to define their own artifact types, fields, and traceability rules via a JSON configuration file.
@@ -131,6 +132,8 @@ The system SHALL be fully configuration-driven, allowing projects to define thei
 | **FR-CFG-004** | The system SHALL support "Project Templates" defined as JSON files that pre-populate the configuration. | High | Allows users to quickly start projects with standard configurations (e.g., "Standard V-Model"). |
 | **FR-CFG-005** | The system SHALL validate all artifacts against the active project configuration. | High | Ensures data integrity and adherence to the defined project model. |
 | **FR-CFG-006** | The system SHALL allow updating the configuration of an existing project (e.g., adding a new field or trace type). | High | Projects evolve, and the tool must support changing needs over time. |
+| **FR-CFG-007** | The system SHALL allow defining a default view type (e.g., "list" or "table") for each artifact collection in the project configuration. | Medium | Provides flexibility for projects to choose their preferred default display for different artifact types. |
+| **FR-CFG-008** | The system SHALL support "table" and "list" view types for artifact collections. | High | Offers different visual representations to suit user preferences and data density needs. |
 
 ### 3.3 Requirements Management
 
@@ -325,6 +328,10 @@ The system SHALL be fully configuration-driven, allowing projects to define thei
 
 | **FR-UI-015** | The system SHALL allow users to close modal dialogs using the 'Esc' key | Medium | Improves keyboard accessibility and workflow efficiency |
 | **FR-UI-016** | The system SHALL NOT support artifact tracing within the Creation/Edit modal | Medium | Simplifies creation flow; tracing is handled in dedicated views |
+| **FR-UI-019** | The system SHALL warn users of unsaved changes when attempting to close a dirty form/modal | High | Prevents accidental data loss during editing |
+| **FR-UI-017** | The system SHALL default to a card-based list view for artifacts | High | Provides a richer, more visual representation of artifacts by default |
+| **FR-UI-020** | The system SHALL provide direct "Edit" and "Delete" actions on each artifact card | High | Improves workflow efficiency by reducing clicks |
+| **FR-UI-018** | The system SHALL support a configurable table view for specific artifact types | Medium | Allows for dense data display when explicitly needed (e.g., Risk Matrix) |
 
 ---
 

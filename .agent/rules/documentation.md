@@ -3,6 +3,8 @@ trigger: always_on
 description: Enforce documentation standards
 ---
 
+Always update the documentation when making changes or adding new features.
+
 # Documentation Standards
 
 - **Requirements**: Every entry in `REQUIREMENTS.md` MUST have a "Justification" field.

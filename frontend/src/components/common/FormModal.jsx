@@ -83,10 +83,10 @@ function FormModal({
                 className="confirm-modal"
                 footer={
                     <>
-                        <button className="delete-btn-inline" onClick={handleConfirmDiscard} style={{ marginRight: '10px' }}>
+                        <button className="btn btn-danger" onClick={handleConfirmDiscard} style={{ marginRight: '10px' }}>
                             Discard Changes
                         </button>
-                        <button className="cancel-btn" onClick={handleCancelDiscard}>
+                        <button className="btn btn-secondary" onClick={handleCancelDiscard}>
                             Keep Editing
                         </button>
                     </>
@@ -103,13 +103,13 @@ function FormModal({
                 {extraFooterContent}
             </div>
             <div>
-                <button type="button" className="cancel-btn" onClick={closeAttempt} disabled={isSubmitting}>
+                <button type="button" className="btn btn-secondary" onClick={closeAttempt} disabled={isSubmitting}>
                     Cancel
                 </button>
                 <button
                     type="submit"
                     form={formId}
-                    className="submit-btn"
+                    className="btn btn-primary"
                     disabled={isSubmitting} // We don't force dirty check here to allow saving if form state management is outside
                     style={{ marginLeft: '10px' }}
                 >

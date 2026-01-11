@@ -140,6 +140,10 @@ class ProjectConfig(BaseModel):
 
 **Purpose**: Represents the loaded state of `project.json`. See [PROJECT_CONFIGURATION.md](PROJECT_CONFIGURATION.md) for full schema details.
 
+**Project Navigation**:
+- Items can specify a `view` property: `"table"` or `"list"` (default: "list").
+- This allows flexible presentation of artifact collections.
+
 ---
 
 ## 4. Storage Layer (`app/core/storage.py`)
@@ -345,6 +349,24 @@ def list_projects():
 - Returns empty list if projects directory doesn't exist
 - Returns 500 if filesystem error occurs
 
+#### List Templates
+```http
+GET /api/projects/templates
+```
+
+**Response**: `List[str]` - Array of template filenames (e.g., "sample_sealm.json")
+
+**Implementation**:
+```python
+@router.get("/templates", response_model=List[str])
+def list_templates():
+    # List .json files in TEMPLATES_ROOT
+    # Return filenames
+```
+
+**Error Handling**:
+- Returns empty list if templates directory doesn't exist
+
 #### Create Project
 ```http
 POST /api/projects/
@@ -352,13 +374,9 @@ Content-Type: application/json
 
 {
   "name": "MyProject",
-  "levels": [
-    {"id": "user", "name": "User Needs", "description": "User-facing requirements", "parent_id": null},
-    {"id": "system", "name": "System Requirements", "description": "System-level specifications", "parent_id": "user"}
-  ],
-  "categories": {},
-  "settings": {},
-  "risk_matrix": {}
+  "template": "sample_sealm.json", 
+  "definitions": { ... }, // Optional override
+  "settings": { ... } // Optional override
 }
 ```
 
@@ -367,13 +385,15 @@ Content-Type: application/json
 **Validation**:
 - Name: 1-100 characters, alphanumeric + underscores/hyphens
 - Name must be unique (no existing project with same name)
+- If `template` provided, it must exist in `TEMPLATES_ROOT`
 
 **Implementation**:
 ```python
 @router.post("/", response_model=ProjectConfig)
-def create_project(config: ProjectConfig):
+def create_project(request: CreateProjectRequest):
     # Validate project name
-    # Check if project already exists
+    # If template provided, load and merge with overrides
+    # Else use request body as config
     # Create project directory
     # Initialize GitStorage
     # Create initial ProjectState

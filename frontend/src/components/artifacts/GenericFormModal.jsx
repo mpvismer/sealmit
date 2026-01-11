@@ -1,10 +1,32 @@
 import React, { useState, useEffect } from 'react';
 import { useProject } from '../../contexts/ProjectContext';
+import FormModal from '../common/FormModal';
 import './GenericFormModal.css';
 
 const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) => {
     const { config, artifacts } = useProject();
-    const [formData, setFormData] = useState(initialData || {});
+
+    // Flatten initialData for the form
+    const getInitialFormData = () => {
+        if (!initialData) return {};
+        const flattened = { ...initialData };
+        if (flattened.attributes) {
+            Object.assign(flattened, flattened.attributes);
+            delete flattened.attributes;
+        }
+        return flattened;
+    };
+
+    const [formData, setFormData] = useState(getInitialFormData());
+    const [isDirty, setIsDirty] = useState(false);
+
+    useEffect(() => {
+        // Simple dirty check
+        const initial = getInitialFormData();
+        const currentJson = JSON.stringify(formData);
+        const initialJson = JSON.stringify(initial);
+        setIsDirty(currentJson !== initialJson);
+    }, [formData, initialData]);
 
     const handleChange = (key, value) => {
         setFormData(prev => ({ ...prev, [key]: value }));
@@ -15,8 +37,7 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
         setFormData(prev => ({ ...prev, [key]: values }));
     };
 
-    const handleSubmit = (e) => {
-        e.preventDefault();
+    const handleSubmit = () => {
         // Pack data: ID, Title at top level, others in attributes
         const topLevelKeys = ['id', 'title', 'description', 'type'];
         const attributes = {};
@@ -63,29 +84,38 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
             case 'unique':
                 return (
                     <div key={key} className="form-group">
-                        <label>{fieldDef.title || key}</label>
+                        <label htmlFor={key}>{fieldDef.title || key}</label>
                         <input
+                            id={key}
                             type="text"
                             value={value}
                             onChange={e => handleChange(key, e.target.value)}
+                            aria-label={fieldDef.title || key}
                         />
                     </div>
                 );
             case 'multiline_text':
                 return (
                     <div key={key} className="form-group">
-                        <label>{fieldDef.title || key}</label>
+                        <label htmlFor={key}>{fieldDef.title || key}</label>
                         <textarea
+                            id={key}
                             value={value}
                             onChange={e => handleChange(key, e.target.value)}
+                            aria-label={fieldDef.title || key}
                         />
                     </div>
                 );
             case 'select':
                 return (
                     <div key={key} className="form-group">
-                        <label>{fieldDef.title || key}</label>
-                        <select value={value} onChange={e => handleChange(key, e.target.value)}>
+                        <label htmlFor={key}>{fieldDef.title || key}</label>
+                        <select
+                            id={key}
+                            value={value}
+                            onChange={e => handleChange(key, e.target.value)}
+                            aria-label={fieldDef.title || key}
+                        >
                             <option value="">Select...</option>
                             {fieldDef.options && fieldDef.options.map(opt => (
                                 <option key={opt} value={opt}>{opt}</option>
@@ -98,19 +128,19 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
                 // Resolve candidate artifacts
                 // For trace_outgoing, target is what we point TO.
                 // For trace_incoming, source is what points TO US.
-                
+
                 let candidateType = null;
                 if (fieldDef.type === 'trace_outgoing') {
                     candidateType = fieldDef.target;
                 } else {
                     candidateType = fieldDef.source;
                 }
-                
+
                 // Normalize to array for searching
                 const candidateTypes = Array.isArray(candidateType) ? candidateType : [candidateType];
-                
+
                 // Filter artifacts
-                const options = Object.values(artifacts || {}).filter(a => 
+                const options = Object.values(artifacts || {}).filter(a =>
                     candidateTypes.includes(a.type) && a.id !== initialData?.id
                 );
 
@@ -119,9 +149,9 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
                 return (
                     <div key={key} className="form-group">
                         <label>{fieldDef.title || key} (Link)</label>
-                        <select 
-                            multiple 
-                            value={Array.isArray(value) ? value : (value ? [value] : [])} 
+                        <select
+                            multiple
+                            value={Array.isArray(value) ? value : (value ? [value] : [])}
                             onChange={e => handleMultiChange(key, e)}
                             className="multi-select"
                         >
@@ -134,7 +164,7 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
                         <small className="help-text">Hold Ctrl/Cmd to select multiple</small>
                     </div>
                 );
-             case 'trace': // Legacy fallback
+            case 'trace': // Legacy fallback
                 return null;
             default:
                 return null;
@@ -142,19 +172,15 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
     };
 
     return (
-        <div className="modal-overlay">
-            <div className="modal-content">
-                <h2>{initialData ? 'Edit' : 'Create'} {definition.title || 'Artifact'}</h2>
-                <form onSubmit={handleSubmit}>
-                    {Object.entries(definition.fields || {}).map(([key, fieldDef]) => renderField(key, fieldDef))}
-
-                    <div className="modal-actions">
-                        <button type="button" onClick={onCancel} className="cancel-btn">Cancel</button>
-                        <button type="submit" className="save-btn">Save</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+        <FormModal
+            title={`${initialData ? 'Edit' : 'Create'} ${definition.title || 'Artifact'}`}
+            onClose={onCancel}
+            onSave={handleSubmit}
+            isDirty={isDirty}
+            submitLabel={initialData ? 'Save' : 'Create'}
+        >
+            {Object.entries(definition.fields || {}).map(([key, fieldDef]) => renderField(key, fieldDef))}
+        </FormModal>
     );
 };
 

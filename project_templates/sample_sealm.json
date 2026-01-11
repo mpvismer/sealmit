@@ -4,13 +4,9 @@
             "type": "type_definition",
             "fields": {
                 "id": {
-                    "type": "unique",
+                    "unique": true,
                     "title": "ID",
                     "prefix": "REQ"
-                },
-                "title": {
-                    "type": "text",
-                    "title": "Title"
                 },
                 "description": {
                     "type": "multiline_text",
@@ -60,7 +56,7 @@
             "type": "type_definition",
             "fields": {
                 "id": {
-                    "type": "unique",
+                    "unique": true,
                     "title": "ID",
                     "prefix": "HAZ"
                 },
@@ -139,7 +135,7 @@
             "type": "type_definition",
             "fields": {
                 "id": {
-                    "type": "unique",
+                    "unique": true,
                     "title": "ID",
                     "prefix": "CAUSE"
                 },
@@ -179,7 +175,7 @@
             "type": "type_definition",
             "fields": {
                 "id": {
-                    "type": "unique",
+                    "unique": true,
                     "title": "ID",
                     "prefix": "HARM"
                 },
@@ -224,7 +220,7 @@
             "title": "Risk Record",
             "fields": {
                 "id": {
-                    "type": "unique",
+                    "unique": true,
                     "title": "ID",
                     "prefix": "RISK"
                 },
@@ -266,7 +262,7 @@
             "type": "type_definition",
             "fields": {
                 "id": {
-                    "type": "unique",
+                    "unique": true,
                     "title": "ID",
                     "prefix": "VER"
                 },
@@ -327,7 +323,7 @@
             "type": "type_definition",
             "fields": {
                 "id": {
-                    "type": "unique",
+                    "unique": true,
                     "title": "ID",
                     "prefix": "RES"
                 },

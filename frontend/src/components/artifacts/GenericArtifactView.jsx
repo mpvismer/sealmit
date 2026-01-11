@@ -106,51 +106,108 @@ const GenericArtifactView = () => {
     return (
         <div className="generic-view">
             <header className="view-header">
+                <button className="btn btn-primary" onClick={handleCreate} title={`Create New ${definition.title || 'Artifact'}`}> + </button>
                 <h1>{navItem.title}</h1>
-                <button className="create-btn" onClick={handleCreate}>Create New {definition.title || 'Artifact'}</button>
             </header>
 
-            <table className="artifact-table">
-                <thead>
-                    <tr>
-                        {columns.map(col => (
-                            <th key={col.key}>{col.label}</th>
-                        ))}
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {relevantArtifacts.map(art => (
-                        <tr key={art.id}>
-                            {columns.map(col => {
-                                const val = art[col.key] || (art.attributes && art.attributes[col.key]);
 
-                                let displayVal = val;
-                                if (col.type === 'trace' && val) {
-                                    // Resolve trace ID to Title
-                                    const linkedArt = artifacts[val];
-                                    displayVal = linkedArt ? `${linkedArt.id}: ${linkedArt.title}` : val;
-                                }
 
-                                return (
-                                    <td key={col.key}>{displayVal}</td>
-                                );
-                            })}
-                            <td>
-                                <button className="action-btn" onClick={() => handleEdit(art)}>Edit</button>
-                                <button className="delete-btn" onClick={() => handleDelete(art.id)}>Delete</button>
-                            </td>
-                        </tr>
-                    ))}
-                    {relevantArtifacts.length === 0 && (
+            {/* Conditional Rendering: Table vs List */}
+            {navItem.view === 'table' ? (
+                <table className="artifact-table">
+                    <thead>
                         <tr>
-                            <td colSpan={columns.length + 1} className="empty-state">
-                                No artifacts found.
-                            </td>
+                            {columns.map(col => (
+                                <th key={col.key}>{col.label}</th>
+                            ))}
+                            <th>Actions</th>
                         </tr>
+                    </thead>
+                    <tbody>
+                        {relevantArtifacts.map(art => (
+                            <tr key={art.id}>
+                                {columns.map(col => {
+                                    const val = art[col.key] || (art.attributes && art.attributes[col.key]);
+
+                                    let displayVal = val;
+                                    if (col.type === 'trace' && val) {
+                                        // Resolve trace ID to Title
+                                        const linkedArt = artifacts[val];
+                                        displayVal = linkedArt ? `${linkedArt.id}: ${linkedArt.title}` : val;
+                                    }
+
+                                    return (
+                                        <td key={col.key}>{displayVal}</td>
+                                    );
+                                })}
+                                <td>
+                                    <button className="btn btn-secondary" onClick={() => handleEdit(art)} style={{ marginRight: '4px' }}>Edit</button>
+                                    <button className="btn btn-danger" onClick={() => handleDelete(art.id)}>Delete</button>
+                                </td>
+                            </tr>
+                        ))}
+                        {relevantArtifacts.length === 0 && (
+                            <tr>
+                                <td colSpan={columns.length + 1} className="empty-state">
+                                    No artifacts found.
+                                </td>
+                            </tr>
+                        )}
+                    </tbody>
+                </table>
+            ) : (
+                <div className="artifact-list">
+                    {relevantArtifacts.map(art => {
+                        const titleField = art.title || (art.attributes && art.attributes.title);
+                        const descriptionField = art.description || (art.attributes && art.attributes.description);
+                        const headerText = `${art.id ? art.id + ' ' : ''}${titleField || descriptionField || ''}`;
+                        const isDescriptionUsedInHeader = !titleField && descriptionField;
+
+                        return (
+                            <div key={art.id} className="artifact-card">
+                                <div className="card-actions-column">
+                                    <button className="btn-icon" onClick={() => handleEdit(art)} title="Edit">✏️</button>
+                                    <button className="btn-icon btn-danger-icon" onClick={() => handleDelete(art.id)} title="Delete">🗑️</button>
+                                </div>
+                                <div className="card-content">
+                                    <div className="card-header-line">
+                                        {art.id && <span className="card-id">{art.id}</span>}
+                                        <span>{titleField || descriptionField || ''}</span>
+                                    </div>
+                                    <div className="card-body">
+                                        {Object.entries(definition.fields).map(([key, fieldDef]) => {
+                                            if (key === 'id' || key === 'title') return null; // Already shown in header
+                                            if (key === 'description' && isDescriptionUsedInHeader) return null; // Used in header
+
+                                            const val = art[key] || (art.attributes && art.attributes[key]);
+                                            if (!val) return null;
+
+                                            let displayVal = val;
+                                            if (fieldDef.type === 'trace_outgoing' || fieldDef.type === 'trace_incoming') {
+                                                const ids = Array.isArray(val) ? val : [val];
+                                                displayVal = ids.length + ' linked';
+                                            } else if (fieldDef.type === 'trace') {
+                                                const linkedArt = artifacts[val];
+                                                displayVal = linkedArt ? `${linkedArt.id}: ${linkedArt.title}` : val;
+                                            }
+
+                                            return (
+                                                <div key={key} className="card-field">
+                                                    <span className="field-label">{fieldDef.title || key}:</span>
+                                                    <span className="field-value">{displayVal}</span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })}
+                    {relevantArtifacts.length === 0 && (
+                        <div className="empty-state">No artifacts found.</div>
                     )}
-                </tbody>
-            </table>
+                </div>
+            )}
 
             {showModal && (
                 <GenericFormModal

@@ -11,61 +11,88 @@
     text-align: left;
 }
 
-.create-project-section {
+.create-project-card {
     background: var(--surface);
     border-radius: var(--radius-xl);
     padding: var(--spacing-xl);
     margin-bottom: var(--spacing-2xl);
     box-shadow: var(--shadow-lg);
     border: 1px solid var(--border-light);
+    max-width: 600px;
+    margin-left: auto;
+    margin-right: auto;
 }
 
-.create-project-section h2 {
+.create-project-card h2 {
     margin-bottom: var(--spacing-lg);
     font-size: 1.5rem;
     color: var(--text-primary);
-    text-align: left;
+    text-align: center;
 }
 
 .create-project-form {
     display: flex;
-    gap: var(--spacing-md);
-    align-items: flex-end;
+    flex-direction: column;
+    gap: var(--spacing-lg);
 }
 
 .form-group {
-    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-xs);
 }
 
 .form-group label {
-    display: block;
-    margin-bottom: var(--spacing-sm);
     font-weight: 500;
     color: var(--text-secondary);
     font-size: 0.875rem;
 }
 
-.project-input {
+.project-input,
+.template-select {
     width: 100%;
-    padding: 10px;
-    border: 1px solid #ddd;
-    border-radius: 4px;
+    padding: 12px;
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-md);
     font-size: 1rem;
+    background-color: var(--background);
+    color: var(--text-primary);
+    transition: border-color var(--transition-fast);
+}
+
+.project-input:focus,
+.template-select:focus {
+    border-color: var(--primary);
+    outline: none;
+    box-shadow: 0 0 0 2px var(--primary-light-alpha);
+}
+
+.template-hint {
+    font-size: 0.75rem;
+    color: var(--text-tertiary);
+    margin-top: 4px;
 }
 
 .create-btn {
     background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
     color: white;
-    padding: var(--spacing-sm) var(--spacing-xl);
-    white-space: nowrap;
+    padding: 12px var(--spacing-xl);
+    width: 100%;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-md);
     cursor: pointer;
     font-size: 1rem;
+    font-weight: 600;
+    transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .create-btn:hover {
-    background-color: #004494;
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+}
+
+.create-btn:active {
+    transform: translateY(0);
 }
 
 .projects-grid {
