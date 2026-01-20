@@ -80,24 +80,18 @@ class GitStorage:
             ET.indent(tree, space="  ", level=0)
             tree.write(os.path.join(self.project_path, "traces.xml"), encoding="utf-8", xml_declaration=True)
 
-            # Group Artifacts by Type
-            grouped_artifacts: Dict[str, List[GenericArtifact]] = {}
-            for artifact in state.artifacts.values():
-                key = artifact.type
-                if key not in grouped_artifacts:
-                    grouped_artifacts[key] = []
-                grouped_artifacts[key].append(artifact)
-
             # Clear old artifacts (safest for generic approach)
             if os.path.exists(self.artifacts_path):
                 for f in os.listdir(self.artifacts_path):
                     if f.endswith(".xml"):
                         os.remove(os.path.join(self.artifacts_path, f))
 
-            for key, artifacts in grouped_artifacts.items():
-                self._save_artifact_group(key, artifacts)
+            # Save each artifact type to separate file
+            for artifact_type, type_artifacts in state.artifacts.items():
+                if type_artifacts:
+                    self._save_artifact_group(artifact_type, list(type_artifacts.values()))
             
-            logger.info(f"Successfully saved draft with {len(state.artifacts)} artifacts and {len(state.traces)} traces")
+            total_count = sum(len(arts) for arts in state.artifacts.values())
         except Exception as e:
             logger.error(f"Failed to save draft: {str(e)}")
             raise
@@ -114,24 +108,18 @@ class GitStorage:
         
         for artifact in artifacts:
             art_elem = ET.SubElement(root, "Artifact")
-            ET.SubElement(art_elem, "ID").text = artifact.id
-            ET.SubElement(art_elem, "Title").text = artifact.title
-            if artifact.description:
-                ET.SubElement(art_elem, "Description").text = artifact.description
             
-            # Save Generic Attributes
-            for attr_key, attr_val in artifact.attributes.items():
-                if attr_val is None:
+            # Save all fields
+            for field_key, field_val in artifact.fields.items():
+                if field_val is None:
                     continue
                 # Handle lists (like parent_ids)
-                if isinstance(attr_val, list):
-                    list_elem = ET.SubElement(art_elem, attr_key) # e.g. <parent_ids>
-                    # Heuristic: singularize item name? No, too Magic.
-                    # Just use "Item" tags
-                    for item in attr_val:
+                if isinstance(field_val, list):
+                    list_elem = ET.SubElement(art_elem, field_key)
+                    for item in field_val:
                         ET.SubElement(list_elem, "Item").text = str(item)
                 else:
-                    ET.SubElement(art_elem, attr_key).text = str(attr_val)
+                    ET.SubElement(art_elem, field_key).text = str(field_val)
         
         tree = ET.ElementTree(root)
         ET.indent(tree, space="  ", level=0)
@@ -176,18 +164,22 @@ class GitStorage:
                 except Exception as e:
                     logger.error(f"Error loading traces: {e}")
 
-            # Load Artifacts
-            artifacts = {}
+            # Load Artifacts (organized by type)
+            artifacts: Dict[str, Dict[str, GenericArtifact]] = {}
             if os.path.exists(self.artifacts_path):
                 for filename in os.listdir(self.artifacts_path):
                     if filename.endswith(".xml"):
                         try:
                             tree = ET.parse(os.path.join(self.artifacts_path, filename))
                             root = tree.getroot()
-                            default_type = root.attrib.get("type", "unknown")
+                            artifact_type = root.attrib.get("type", "unknown")
+                            
+                            # Initialize dict for this type
+                            if artifact_type not in artifacts:
+                                artifacts[artifact_type] = {}
                             
                             for art_elem in root.findall("Artifact"):
-                                self._parse_artifact_element(art_elem, artifacts, default_type)
+                                self._parse_artifact_element(art_elem, artifacts[artifact_type], artifact_type, config)
                         except Exception as e:
                             logger.error(f"Error loading file {filename}: {e}")
 
@@ -197,30 +189,31 @@ class GitStorage:
             logger.error(f"Failed to load project: {str(e)}")
             raise
 
-    def _parse_artifact_element(self, elem: ET.Element, artifacts: Dict, default_type: str = None):
-        art_id = elem.find("ID").text
-        title = elem.find("Title").text
-        desc = elem.find("Description").text if elem.find("Description") is not None else None
+    def _parse_artifact_element(self, elem: ET.Element, type_dict: Dict[str, GenericArtifact], artifact_type: str, config: ProjectConfig):
+        """Parse XML element into artifact and add to type-specific dict."""
+        fields = {}
         
-        # Everything else is an attribute
-        attributes = {}
         for child in elem:
-            if child.tag in ["ID", "Title", "Description"]:
-                continue
-            
             # Check for list (Items)
             items = list(child.findall("Item"))
             if items:
-                attributes[child.tag] = [item.text for item in items]
+                fields[child.tag] = [item.text for item in items]
             else:
-                attributes[child.tag] = child.text
+                fields[child.tag] = child.text
 
-        artifacts[art_id] = GenericArtifact(
-            id=art_id,
-            type=default_type,
-            title=title,
-            description=desc,
-            attributes=attributes
+        # Determine primary key from config
+        definition = config.definitions.get(artifact_type, {})
+        primary_key = definition.get("primary", "id")
+        
+        art_pk = fields.get(primary_key)
+        if not art_pk:
+            import uuid
+            art_pk = str(uuid.uuid4())
+            fields[primary_key] = art_pk
+            
+        type_dict[art_pk] = GenericArtifact(
+            type=artifact_type,
+            fields=fields
         )
         
     def commit(self, message: str):

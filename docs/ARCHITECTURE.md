@@ -210,18 +210,9 @@ graph LR
 
 ```mermaid
 classDiagram
-    class BaseArtifact {
-        +String id
-        +String type
-        +String title
-        +String description
-        +DateTime created_at
-        +DateTime updated_at
-    }
-
     class GenericArtifact {
-        +Dict attributes
-        +validate(config)
+        +String type
+        +Dict fields
     }
     
     class Trace {
@@ -238,22 +229,31 @@ classDiagram
         +Dict settings
     }
     
+    class ProjectState {
+        +ProjectConfig config
+        +Dict~String, Dict~String, GenericArtifact~~ artifacts
+        +List~Trace~ traces
+    }
+    
     class ArtifactDefinition {
         +String type
-        +String prefix
+        +String primary
         +Dict fields
     }
 
     class FieldDefinition {
         +String type
         +String title
+        +Boolean unique
+        +Boolean optional
         +List options
-        +String target (for trace_outgoing)
-        +String source (for trace_incoming)
+        +String target
         +String edge_type
     }
     
-    BaseArtifact <|-- GenericArtifact
+    ProjectState --> ProjectConfig
+    ProjectState --> GenericArtifact : artifacts[type][pk]
+    ProjectState --> Trace
     ProjectConfig --> "many" ArtifactDefinition
     ArtifactDefinition --> "many" FieldDefinition
 ```

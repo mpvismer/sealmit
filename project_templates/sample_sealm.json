@@ -30,6 +30,7 @@
                 },
                 "notes": {
                     "type": "multiline_text",
+                    "optional": true,
                     "title": "Notes"
                 },
                 "parents": {
@@ -369,14 +370,19 @@
                         "id": {
                             "prefix": "USR"
                         }
-                    }
-                },
-                "system_requirements": {
-                    "type": "requirement_base",
-                    "title": "System Requirements",
-                    "fields": {
-                        "id": {
-                            "prefix": "SYS"
+                    },
+                    "children": {
+                        "system_requirements": {
+                            "type": "requirement_base",
+                            "title": "System Requirements",
+                            "fields": {
+                                "id": {
+                                    "prefix": "SYS"
+                                },
+                                "parents": {
+                                    "target": "user_needs"
+                                }
+                            }
                         }
                     }
                 }

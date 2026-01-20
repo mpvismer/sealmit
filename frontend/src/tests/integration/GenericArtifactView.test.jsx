@@ -12,16 +12,16 @@ const mockConfig = {
             type: 'type_definition',
             title: 'User Requirement',
             fields: {
-                id: { type: 'unique', title: 'ID', prefix: 'REQ' },
+                id: { unique: true, title: 'ID', prefix: 'REQ' },
                 title: { type: 'text', title: 'Title' },
-                source: { type: 'trace', title: 'Source', link_type: 'satisfies', direction: 'outgoing' }
+                source: { type: 'trace_outgoing', title: 'Source', target: 'system_requirement', edge_type: 'satisfies' }
             }
         },
         'system_requirement': {
             type: 'type_definition',
             title: 'System Requirement',
             fields: {
-                id: { type: 'unique', title: 'ID', prefix: 'SYS' },
+                id: { unique: true, title: 'ID', prefix: 'SYS' },
                 title: { type: 'text', title: 'Title' }
             }
         }
@@ -35,17 +35,36 @@ const mockConfig = {
     }
 };
 
+// Artifacts organized by nav item key (viewId) -> pk -> artifact
 const mockArtifacts = {
-    'REQ-001': {
-        id: 'REQ-001',
-        type: 'requirement_user',
-        title: 'Login',
-        source: 'SYS-001'
+    'req_user': {
+        'REQ-001': {
+            type: 'req_user',
+            fields: {
+                id: 'REQ-001',
+                title: 'Login',
+                source: ['SYS-001']
+            }
+        }
     },
-    'SYS-001': {
-        id: 'SYS-001',
-        type: 'system_requirement',
-        title: 'Auth System'
+    'req_user_table': {
+        'REQ-001': {
+            type: 'req_user_table',
+            fields: {
+                id: 'REQ-001',
+                title: 'Login',
+                source: ['SYS-001']
+            }
+        }
+    },
+    'system_requirement': {
+        'SYS-001': {
+            type: 'system_requirement',
+            fields: {
+                id: 'SYS-001',
+                title: 'Auth System'
+            }
+        }
     }
 };
 
@@ -107,12 +126,12 @@ describe('GenericArtifactView', () => {
         expect(screen.getByText('Login')).toBeInTheDocument();
     });
 
-    it('renders trace field with resolved title in List View', async () => {
+    it('renders trace field with linked count in List View', async () => {
         renderWithContext(<GenericArtifactView />);
 
         await waitFor(() => {
-            // Should show "SYS-001: Auth System"
-            expect(screen.getByText('SYS-001: Auth System')).toBeInTheDocument();
+            // Should show "1 linked" for trace fields
+            expect(screen.getByText('1 linked')).toBeInTheDocument();
         });
     });
 });

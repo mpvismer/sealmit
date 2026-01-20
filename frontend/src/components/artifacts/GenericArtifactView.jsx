@@ -16,6 +16,48 @@ const findNavItem = (items, targetId) => {
     return null;
 };
 
+// Deep merge field definitions (base + overrides)
+const deepMergeFields = (baseFields, overrideFields) => {
+    const merged = {};
+    // Copy base fields
+    for (const [key, baseAttribs] of Object.entries(baseFields || {})) {
+        if (overrideFields?.[key]) {
+            // Merge individual field attributes
+            merged[key] = { ...baseAttribs, ...overrideFields[key] };
+        } else {
+            merged[key] = { ...baseAttribs };
+        }
+    }
+    // Add any new fields from overrides not in base
+    for (const [key, overrideAttribs] of Object.entries(overrideFields || {})) {
+        if (!merged[key]) {
+            merged[key] = { ...overrideAttribs };
+        }
+    }
+    return merged;
+};
+
+// Resolve complete type definition by merging base + nav item overrides
+const resolveTypeDefinition = (navItemKey, navItem, definitions) => {
+    if (!navItem) return null;
+
+    const baseTypeKey = navItem.type;
+    if (!baseTypeKey || baseTypeKey === 'group') return null;
+
+    const baseDef = definitions[baseTypeKey];
+    if (!baseDef) return null;
+
+    // Merge base definition with nav item overrides
+    const mergedDef = { ...baseDef };
+    mergedDef.fields = deepMergeFields(baseDef.fields, navItem.fields);
+
+    // Copy other nav item properties (title, primary, etc.)
+    if (navItem.title) mergedDef.title = navItem.title;
+    if (navItem.primary) mergedDef.primary = navItem.primary;
+
+    return mergedDef;
+};
+
 const GenericArtifactView = () => {
     const { projectName, viewId } = useParams();
     const { config, artifacts, refreshProject } = useProject();
@@ -26,18 +68,19 @@ const GenericArtifactView = () => {
 
     if (!navItem) return <div>View not found</div>;
 
+    // Resolve definition by merging base type with nav item overrides
+    const definition = resolveTypeDefinition(viewId, navItem, config.definitions);
 
-    const definition = config.definitions[navItem.type];
+    // Use viewId as the actual artifact type (instance key like 'user_needs')
+    const artifactType = viewId;
 
-    // Filter artifacts matching this type
-    const relevantArtifacts = Object.values(artifacts).filter(
-        a => a.type === navItem.type
-    );
+    // Get artifacts for this type directly from nested dict
+    const typeArtifacts = artifacts[artifactType] || {};
+    const relevantArtifacts = Object.values(typeArtifacts);
 
     if (!definition) return <div>Definition not found for type: {navItem.type}</div>;
 
     const fields = definition.fields || {};
-    // Determine columns from definition fields
     // Determine columns from definition fields
     const columns = Object.entries(fields)
         .filter(([_, fieldDef]) => fieldDef.type !== 'multiline_text') // Only exclude multiline
@@ -79,8 +122,9 @@ const GenericArtifactView = () => {
 
     const handleSave = async (artifact) => {
         try {
+            const artifactId = editingArtifact?.fields?.id;
             const url = editingArtifact
-                ? `/api/artifacts/${projectName}/artifacts/${editingArtifact.id}`
+                ? `/api/artifacts/${projectName}/artifacts/${artifactId}`
                 : `/api/artifacts/${projectName}/artifacts`;
 
             const method = editingArtifact ? 'PUT' : 'POST';
@@ -125,15 +169,19 @@ const GenericArtifactView = () => {
                     </thead>
                     <tbody>
                         {relevantArtifacts.map(art => (
-                            <tr key={art.id}>
+                            <tr key={art.fields?.id}>
                                 {columns.map(col => {
-                                    const val = art[col.key] || (art.attributes && art.attributes[col.key]);
+                                    const val = art.fields?.[col.key];
 
                                     let displayVal = val;
-                                    if (col.type === 'trace' && val) {
-                                        // Resolve trace ID to Title
-                                        const linkedArt = artifacts[val];
-                                        displayVal = linkedArt ? `${linkedArt.id}: ${linkedArt.title}` : val;
+                                    if ((col.type === 'trace_outgoing' || col.type === 'trace_incoming') && val) {
+                                        // Resolve trace ID(s) to display
+                                        const ids = Array.isArray(val) ? val : [val];
+                                        const linked = ids.map(id => {
+                                            const linkedArt = artifacts[id];
+                                            return linkedArt ? (linkedArt.fields?.id || id) : id;
+                                        });
+                                        displayVal = linked.join(', ');
                                     }
 
                                     return (
@@ -142,7 +190,7 @@ const GenericArtifactView = () => {
                                 })}
                                 <td>
                                     <button className="btn btn-secondary" onClick={() => handleEdit(art)} style={{ marginRight: '4px' }}>Edit</button>
-                                    <button className="btn btn-danger" onClick={() => handleDelete(art.id)}>Delete</button>
+                                    <button className="btn btn-danger" onClick={() => handleDelete(art.fields?.id)}>Delete</button>
                                 </td>
                             </tr>
                         ))}
@@ -158,20 +206,20 @@ const GenericArtifactView = () => {
             ) : (
                 <div className="artifact-list">
                     {relevantArtifacts.map(art => {
-                        const titleField = art.title || (art.attributes && art.attributes.title);
-                        const descriptionField = art.description || (art.attributes && art.attributes.description);
-                        const headerText = `${art.id ? art.id + ' ' : ''}${titleField || descriptionField || ''}`;
+                        const artId = art.fields?.id;
+                        const titleField = art.fields?.title;
+                        const descriptionField = art.fields?.description;
                         const isDescriptionUsedInHeader = !titleField && descriptionField;
 
                         return (
-                            <div key={art.id} className="artifact-card">
+                            <div key={artId} className="artifact-card">
                                 <div className="card-actions-column">
                                     <button className="btn-icon" onClick={() => handleEdit(art)} title="Edit">✏️</button>
-                                    <button className="btn-icon btn-danger-icon" onClick={() => handleDelete(art.id)} title="Delete">🗑️</button>
+                                    <button className="btn-icon btn-danger-icon" onClick={() => handleDelete(artId)} title="Delete">🗑️</button>
                                 </div>
                                 <div className="card-content">
                                     <div className="card-header-line">
-                                        {art.id && <span className="card-id">{art.id}</span>}
+                                        {artId && <span className="card-id">{artId}</span>}
                                         <span>{titleField || descriptionField || ''}</span>
                                     </div>
                                     <div className="card-body">
@@ -179,16 +227,13 @@ const GenericArtifactView = () => {
                                             if (key === 'id' || key === 'title') return null; // Already shown in header
                                             if (key === 'description' && isDescriptionUsedInHeader) return null; // Used in header
 
-                                            const val = art[key] || (art.attributes && art.attributes[key]);
+                                            const val = art.fields?.[key];
                                             if (!val) return null;
 
                                             let displayVal = val;
                                             if (fieldDef.type === 'trace_outgoing' || fieldDef.type === 'trace_incoming') {
                                                 const ids = Array.isArray(val) ? val : [val];
                                                 displayVal = ids.length + ' linked';
-                                            } else if (fieldDef.type === 'trace') {
-                                                const linkedArt = artifacts[val];
-                                                displayVal = linkedArt ? `${linkedArt.id}: ${linkedArt.title}` : val;
                                             }
 
                                             return (
@@ -212,7 +257,7 @@ const GenericArtifactView = () => {
             {showModal && (
                 <GenericFormModal
                     definition={definition}
-                    type={navItem.type}
+                    type={artifactType}
                     initialData={editingArtifact}
                     onSave={handleSave}
                     onCancel={() => setShowModal(false)}

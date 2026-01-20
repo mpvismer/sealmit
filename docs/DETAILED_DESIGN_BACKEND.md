@@ -111,31 +111,62 @@ class Trace(BaseModel):
 #### GenericArtifact
 ```python
 class GenericArtifact(BaseModel):
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    type: str # References a defined ArtifactType in ProjectConfig
-    title: str
-    description: Optional[str] = None
-    created_at: datetime
-    updated_at: datetime
-    attributes: Dict[str, Any] = {} # Dynamic fields (severity, method, etc.)
-    
-    def validate_against_config(self, config: ProjectConfig):
-        # Check if type exists in definitions
-        # Validate required attributes based on fields definition
-        # Validate trace fields (trace_outgoing, trace_incoming) against definitions
-        pass
+    type: str  # References a defined ArtifactType in ProjectConfig
+    fields: Dict[str, Any] = Field(default_factory=dict)  # All artifact data
+    model_config = ConfigDict(extra="allow")
 ```
 
-**Purpose**: A universal wrapper for all project artifacts.
-**Validation**: Validation is deferred to runtime checks against the `ProjectConfig` rather than Pydantic class definitions.
+**Purpose**: A universal wrapper for all project artifacts. All artifact data including `id`, `title`, `description` are stored in the `fields` dictionary.
+
+**Validation**: Validation is deferred to runtime checks against the `ProjectConfig`:
+- Required fields are determined by field definitions (required unless `optional: true`)
+- `unique: true` fields must have unique values across artifacts of the same type
+- `select` type fields must have valid options
+
+**XML Storage Format**:
+```xml
+<Artifact>
+  <id>artifact-uuid</id>
+  <title>Artifact Title</title>
+  <description>Description text</description>
+  <!-- Additional fields from definition -->
+  <level>User</level>
+</Artifact>
+```
+
+#### Field Definition Schema
+
+Field definitions in `ProjectConfig.definitions` now use separate attributes:
+
+| Attribute | Type | Description |
+|-----------|------|-------------|
+| `type` | string | UI control type: `text`, `multiline_text`, `select`, `trace_outgoing`, `trace_incoming` |
+| `unique` | boolean | If `true`, field value must be unique across artifacts of same type. Forces required. |
+| `optional` | boolean | If `true`, field is not required. UI shows expandable button. |
+| `title` | string | Display label for the field |
+| `options` | array | For `select` type: list of valid options |
+| `prefix` | string | For unique ID fields: auto-generated ID prefix |
+| `target` | string | For `trace_outgoing`: artifact type to link to |
+| `source` | string | For `trace_incoming`: artifact type that links to this |
+| `edge_type` | string | For trace fields: the trace relationship type |
+
+**Example**:
+```json
+{
+  "id": { "unique": true, "title": "ID", "prefix": "REQ" },
+  "title": { "type": "text", "title": "Title" },
+  "notes": { "type": "multiline_text", "optional": true, "title": "Notes" },
+  "severity": { "type": "select", "options": ["Low", "Medium", "High"] }
+}
+```
 
 #### ProjectConfig
 ```python
 class ProjectConfig(BaseModel):
     name: str
-    definitions: Dict[str, Dict] # Schema definitions for artifacts
-    project_navigation: Dict[str, Any] # Menu structure
-    settings: Dict[str, Any] # Global settings
+    definitions: Dict[str, Dict]  # Schema definitions for artifacts
+    project_navigation: Dict[str, Any]  # Menu structure
+    settings: Dict[str, Any]  # Global settings
 ```
 
 **Purpose**: Represents the loaded state of `project.json`. See [PROJECT_CONFIGURATION.md](PROJECT_CONFIGURATION.md) for full schema details.
@@ -145,6 +176,7 @@ class ProjectConfig(BaseModel):
 - This allows flexible presentation of artifact collections.
 
 ---
+
 
 ## 4. Storage Layer (`app/core/storage.py`)
 
@@ -182,9 +214,10 @@ def save_draft(self, state: ProjectState):
 ```
 
 **Process**:
-1. Serialize `ProjectConfig` to `project.xml`
-2. Serialize each artifact to `artifacts/{uuid}.xml`
-3. Serialize all other traces to `traces.xml`
+1. Serialize `ProjectConfig` to `project.json`
+2. Serialize traces to `traces.xml`
+3. For each artifact type in `state.artifacts`:
+   - Save to `artifacts/{type}.xml`
 4. Write files to disk (no Git commit)
 
 **XML Serialization**:
@@ -192,23 +225,18 @@ def save_draft(self, state: ProjectState):
 - UTF-8 encoding with XML declaration
 - Pretty-printed for readability
 
-##### `_save_artifact_group(key: str, artifacts: List[BaseArtifact], categories: List[str])`
+##### `_save_artifact_group(artifact_type: str, artifacts: List[GenericArtifact])`
 
-**File Naming**: `artifacts/{group_name}.xml` (e.g., `requirements_user.xml`, `risk_hazards.xml`, `verification_results.xml`)
+**File Naming**: `artifacts/{artifact_type}.xml` (e.g., `requirement_user.xml`, `risk_hazard.xml`)
 
 **XML Structure**:
 ```xml
-<Artifacts type="requirement">
-  <Categories>...</Categories>
+<Artifacts type="requirement_user">
   <Artifact>
-    <ID>uuid</ID>
-    <!-- Type is inherited from root -->
-    <Title>...</Title>
-    <Description>...</Description>
-    <!-- Type-specific fields -->
-    <Level>User</Level>
-    <GroupingID>lvl_user</GroupingID>
-    <ParentID>parent-uuid</ParentID>
+    <id>REQ-001</id>
+    <title>User Login</title>
+    <description>User shall be able to log in</description>
+    <!-- All fields from artifact.fields dict -->
   </Artifact>
 </Artifacts>
 ```
@@ -220,10 +248,17 @@ def load_project(self) -> ProjectState:
 ```
 
 **Process**:
-1. Parse `project.xml` → `ProjectConfig`
+1. Parse `project.json` → `ProjectConfig`
 2. Parse `traces.xml` → `List[Trace]`
-3. Parse each `artifacts/*.xml` → `BaseArtifact` (polymorphic)
-4. Reconstruct `ProjectState`
+3. For each `artifacts/*.xml`:
+   - Read `type` attribute from root element
+   - Initialize `artifacts[type] = {}` dict
+   - Parse each artifact using primary key from config
+4. Return `ProjectState(config, artifacts, traces)`
+
+**Primary Key Resolution**:
+- Gets `primary` field from artifact definition (defaults to "id")
+- Uses primary key as dict key: `artifacts[type][primary_key_value] = artifact`
 
 **Polymorphic Deserialization**:
 - Read `type` attribute from root `<Artifacts>` element

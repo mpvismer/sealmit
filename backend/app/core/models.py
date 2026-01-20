@@ -24,8 +24,8 @@ class ProjectConfig(BaseModel):
 
 class ProjectState(BaseModel):
     config: ProjectConfig
-    artifacts: Dict[str, GenericArtifact]
-    traces: List[Trace]
+    artifacts: Dict[str, Dict[str, GenericArtifact]] = Field(default_factory=dict)  # type -> primary_key -> artifact
+    traces: List[Trace] = Field(default_factory=list)
 
 # Legacy/Helper aliases if needed for migration scripts (optional)
 # But for major refactor, we usually want to break usage of old models.

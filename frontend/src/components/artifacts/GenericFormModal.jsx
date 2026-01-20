@@ -6,9 +6,14 @@ import './GenericFormModal.css';
 const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) => {
     const { config, artifacts } = useProject();
 
-    // Flatten initialData for the form
+    // Flatten initialData.fields for the form
     const getInitialFormData = () => {
         if (!initialData) return {};
+        // New model: data is in fields dict
+        if (initialData.fields) {
+            return { ...initialData.fields };
+        }
+        // Legacy fallback: attributes
         const flattened = { ...initialData };
         if (flattened.attributes) {
             Object.assign(flattened, flattened.attributes);
@@ -19,6 +24,7 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
 
     const [formData, setFormData] = useState(getInitialFormData());
     const [isDirty, setIsDirty] = useState(false);
+    const [expandedOptionals, setExpandedOptionals] = useState({});
 
     useEffect(() => {
         // Simple dirty check
@@ -37,84 +43,98 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
         setFormData(prev => ({ ...prev, [key]: values }));
     };
 
+    const toggleOptionalField = (key) => {
+        setExpandedOptionals(prev => ({ ...prev, [key]: !prev[key] }));
+    };
+
     const handleSubmit = () => {
-        // Pack data: ID, Title at top level, others in attributes
-        const topLevelKeys = ['id', 'title', 'description', 'type'];
-        const attributes = {};
-        const topLevel = {};
-
-        // Always ensure type is set
-        topLevel.type = initialData?.type || type;
-
-        Object.entries(formData).forEach(([key, value]) => {
-            if (topLevelKeys.includes(key)) {
-                topLevel[key] = value;
-            } else {
-                attributes[key] = value;
-            }
-        });
-
+        // Pack all form data into fields dict
         const artifact = {
-            ...topLevel,
-            attributes
+            type: initialData?.type || type,
+            fields: { ...formData }
         };
         onSave(artifact);
     };
 
     const renderField = (key, fieldDef) => {
         const value = formData[key] || '';
+        const isRequired = !fieldDef.optional || fieldDef.unique;
+        const isOptional = fieldDef.optional && !fieldDef.unique;
+        const label = fieldDef.title || key;
+        const requiredMark = isRequired ? ' *' : '';
 
-        if (key === 'id') {
-            if (initialData) return null; // Don't edit ID
+        // Handle unique ID fields specially
+        if (fieldDef.unique && key === 'id') {
+            if (initialData) return null; // Don't edit ID on existing artifacts
             return (
                 <div key={key} className="form-group">
-                    <label>ID (Auto-generated if empty)</label>
+                    <label>ID{requiredMark} <small>(Auto-generated if empty)</small></label>
                     <input
                         type="text"
                         value={value}
                         onChange={e => handleChange(key, e.target.value)}
-                        placeholder={`${fieldDef.prefix}-...`}
+                        placeholder={fieldDef.prefix ? `${fieldDef.prefix}-...` : 'Auto-generated'}
                     />
                 </div>
             );
         }
 
-        switch (fieldDef.type) {
+        // Handle optional fields with collapse/expand
+        if (isOptional && !expandedOptionals[key] && !value) {
+            return (
+                <div key={key} className="form-group optional-collapsed">
+                    <button
+                        type="button"
+                        className="btn-link"
+                        onClick={() => toggleOptionalField(key)}
+                    >
+                        + Add {label}
+                    </button>
+                </div>
+            );
+        }
+
+        // Determine field type for rendering
+        const fieldType = fieldDef.type || 'text';
+
+        switch (fieldType) {
             case 'text':
-            case 'unique':
                 return (
                     <div key={key} className="form-group">
-                        <label htmlFor={key}>{fieldDef.title || key}</label>
+                        <label htmlFor={key}>{label}{requiredMark}</label>
                         <input
                             id={key}
                             type="text"
                             value={value}
                             onChange={e => handleChange(key, e.target.value)}
-                            aria-label={fieldDef.title || key}
+                            aria-label={label}
+                            required={isRequired}
                         />
                     </div>
                 );
             case 'multiline_text':
                 return (
                     <div key={key} className="form-group">
-                        <label htmlFor={key}>{fieldDef.title || key}</label>
+                        <label htmlFor={key}>{label}{requiredMark}</label>
                         <textarea
                             id={key}
                             value={value}
                             onChange={e => handleChange(key, e.target.value)}
-                            aria-label={fieldDef.title || key}
+                            aria-label={label}
+                            required={isRequired}
                         />
                     </div>
                 );
             case 'select':
                 return (
                     <div key={key} className="form-group">
-                        <label htmlFor={key}>{fieldDef.title || key}</label>
+                        <label htmlFor={key}>{label}{requiredMark}</label>
                         <select
                             id={key}
                             value={value}
                             onChange={e => handleChange(key, e.target.value)}
-                            aria-label={fieldDef.title || key}
+                            aria-label={label}
+                            required={isRequired}
                         >
                             <option value="">Select...</option>
                             {fieldDef.options && fieldDef.options.map(opt => (
@@ -126,29 +146,30 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
             case 'trace_outgoing':
             case 'trace_incoming':
                 // Resolve candidate artifacts
-                // For trace_outgoing, target is what we point TO.
-                // For trace_incoming, source is what points TO US.
-
                 let candidateType = null;
-                if (fieldDef.type === 'trace_outgoing') {
+                if (fieldType === 'trace_outgoing') {
                     candidateType = fieldDef.target;
                 } else {
                     candidateType = fieldDef.source;
                 }
 
-                // Normalize to array for searching
                 const candidateTypes = Array.isArray(candidateType) ? candidateType : [candidateType];
 
-                // Filter artifacts
-                const options = Object.values(artifacts || {}).filter(a =>
-                    candidateTypes.includes(a.type) && a.id !== initialData?.id
-                );
+                // Get artifacts for candidate types from nested structure
+                const currentId = initialData?.fields?.id;
+                const options = [];
+                candidateTypes.forEach(cType => {
+                    const typeArtifacts = artifacts?.[cType] || {};
+                    Object.values(typeArtifacts).forEach(a => {
+                        if (a.fields?.id !== currentId) {
+                            options.push(a);
+                        }
+                    });
+                });
 
-                // Check if multiple values allowed (default yes for traces, usually)
-                // We'll use multiple select for now
                 return (
                     <div key={key} className="form-group">
-                        <label>{fieldDef.title || key} (Link)</label>
+                        <label>{label}{requiredMark} (Link)</label>
                         <select
                             multiple
                             value={Array.isArray(value) ? value : (value ? [value] : [])}
@@ -156,17 +177,31 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
                             className="multi-select"
                         >
                             {options.map(opt => (
-                                <option key={opt.id} value={opt.id}>
-                                    {opt.id}: {opt.title}
+                                <option key={opt.fields?.id} value={opt.fields?.id}>
+                                    {opt.fields?.id}: {opt.fields?.title || opt.fields?.description || ''}
                                 </option>
                             ))}
                         </select>
                         <small className="help-text">Hold Ctrl/Cmd to select multiple</small>
                     </div>
                 );
-            case 'trace': // Legacy fallback
-                return null;
             default:
+                // Default to text input for unknown types or fields without type
+                if (!fieldDef.unique) {
+                    return (
+                        <div key={key} className="form-group">
+                            <label htmlFor={key}>{label}{requiredMark}</label>
+                            <input
+                                id={key}
+                                type="text"
+                                value={value}
+                                onChange={e => handleChange(key, e.target.value)}
+                                aria-label={label}
+                                required={isRequired}
+                            />
+                        </div>
+                    );
+                }
                 return null;
         }
     };
@@ -185,3 +220,4 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
 };
 
 export default GenericFormModal;
+

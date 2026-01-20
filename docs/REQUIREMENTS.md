@@ -134,6 +134,12 @@ The system SHALL be fully configuration-driven, allowing projects to define thei
 | **FR-CFG-006** | The system SHALL allow updating the configuration of an existing project (e.g., adding a new field or trace type). | High | Projects evolve, and the tool must support changing needs over time. |
 | **FR-CFG-007** | The system SHALL allow defining a default view type (e.g., "list" or "table") for each artifact collection in the project configuration. | Medium | Provides flexibility for projects to choose their preferred default display for different artifact types. |
 | **FR-CFG-008** | The system SHALL support "table" and "list" view types for artifact collections. | High | Offers different visual representations to suit user preferences and data density needs. |
+| **FR-CFG-009** | The system SHALL store artifacts organized by type, with each type in a separate XML file. | High | Improves organization and scalability, reducing merge conflicts when editing different artifact types. |
+| **FR-CFG-010** | The system SHALL support a configurable primary key field for each artifact type. | High | Allows projects to define custom ID fields appropriate to their domain (e.g., "hazard_id", "req_id"). |
+| **FR-CFG-011** | The system SHALL support field-level validation attributes: `unique` (enforces uniqueness) and `optional` (not required). | High | Enables declarative field validation without code changes. |
+| **FR-CFG-012** | The system SHALL separate UI control type (`type`) from validation attributes (`unique`, `optional`) in field definitions. | High | Provides cleaner configuration schema and more flexible field definitions. |
+| **FR-CFG-013** | The system SHALL validate trace_outgoing fields to ensure target artifacts exist. | High | Prevents broken trace references and maintains data integrity. |
+| **FR-CFG-014** | The system SHALL support type inheritance where navigation items reference base types and can override field definitions. | High | Enables reuse of type definitions with project-specific customizations (e.g., ID prefixes). |
 
 ### 3.3 Requirements Management
 

@@ -130,19 +130,13 @@ App (Router - src/core/App.jsx)
 
 **File**: `src/components/layout/Layout.jsx`
 
-**Purpose**: Application shell providing maximum screen space by removing the fixed header and replacing it with floating interface elements.
+**Purpose**: Application shell providing maximum screen space with minimal chrome.
 
 **Structure**:
 ```jsx
 function Layout() {
-  const [showProfileMenu, setShowProfileMenu] = React.useState(false);
-  
   return (
     <div className="app-container">
-      <div className="user-profile-floating">
-          {/* Floating User Icon & Dropdown Menu */}
-          {/* Top-left position to maximize center space */}
-      </div>
       <main className="app-content">
         <Outlet />  {/* Content starts from the very top */}
       </main>
@@ -153,12 +147,46 @@ function Layout() {
 ```
 
 **Key Features**:
-- **Floating User Menu**: Fixed in the top-left corner. Provides access to "Change Project".
 - **Maximized Space**: No fixed header bar; content utilizes 100% of the vertical space.
 - **Outlet**: React Router outlet for child routes.
 - **Assistant**: Floating AI chat interface in the bottom-right.
 
-**Styling**: Floating elements use `position: fixed` with high z-index to stay above main content.
+---
+
+### 5.1.1 Sidebar Component
+
+**File**: `src/components/layout/Sidebar.jsx`
+
+**Purpose**: Project-level navigation sidebar with dynamic navigation tree and user profile section.
+
+**Structure**:
+```jsx
+const Sidebar = () => {
+    const { projectName } = useParams();
+    const config = useConfig();
+    const navigation = config.project_navigation || {};
+    const [showProfileMenu, setShowProfileMenu] = useState(false);
+
+    return (
+        <aside className="dashboard-sidebar">
+            <h2 className="project-title">{config.name || projectName}</h2>
+            <nav className="dashboard-nav">
+                {/* Overview, Dynamic Navigation Tree, Settings */}
+            </nav>
+
+            {/* User Profile Section */}
+            <div className="sidebar-user-section">
+                {/* Profile toggle button and dropdown menu */}
+            </div>
+        </aside>
+    );
+};
+```
+
+**Key Features**:
+- **Project Title**: Displays project name at the top.
+- **Dynamic Navigation**: Renders tree-based navigation from `project_navigation` config.
+- **User Profile Section**: Located at the bottom of the sidebar with dropdown menu for "Change Project".
 
 ---
 

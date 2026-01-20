@@ -9,7 +9,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 // Mock Config & Props
 const mockDefinition = {
     fields: {
-        id: { type: 'unique', title: 'ID', prefix: 'TEST' },
+        id: { unique: true, title: 'ID', prefix: 'TEST' },
         title: { type: 'text', title: 'Title' },
         description: { type: 'multiline_text', title: 'Description' },
         category: { type: 'select', title: 'Category', options: ['A', 'B'] }
@@ -17,10 +17,11 @@ const mockDefinition = {
 };
 
 const mockArtifact = {
-    id: 'TEST-001',
-    title: 'Existing Item',
-    description: 'Existing Description',
-    attributes: {
+    type: 'test_type',
+    fields: {
+        id: 'TEST-001',
+        title: 'Existing Item',
+        description: 'Existing Description',
         category: 'A'
     }
 };
@@ -114,13 +115,12 @@ describe('GenericFormModal', () => {
 
         await waitFor(() => {
             expect(handleSave).toHaveBeenCalledWith({
-                // ID is not expected if not typed
-                title: 'New Item',
-                description: 'New Desc',
-                attributes: {
+                type: 'test_type',
+                fields: {
+                    title: 'New Item',
+                    description: 'New Desc',
                     category: 'B'
-                },
-                type: 'test_type'
+                }
             });
         });
     });
