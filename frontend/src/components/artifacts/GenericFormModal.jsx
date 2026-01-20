@@ -70,12 +70,12 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
             if (initialData) return null; // Don't edit ID on existing artifacts
             return (
                 <div key={key} className="form-group">
-                    <label>ID{requiredMark} <small>(Auto-generated if empty)</small></label>
+                    <label>ID <small>(Auto-generated if empty)</small></label>
                     <input
                         type="text"
                         value={value}
                         onChange={e => handleChange(key, e.target.value)}
-                        placeholder={fieldDef.prefix ? `${fieldDef.prefix}-...` : 'Auto-generated'}
+                        placeholder={fieldDef.prefix ? `${fieldDef.prefix}${fieldDef.prefix.endsWith('-') ? '' : '-' }...` : 'Auto-generated'}
                     />
                 </div>
             );

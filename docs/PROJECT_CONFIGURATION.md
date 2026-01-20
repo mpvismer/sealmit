@@ -62,6 +62,19 @@ Fields define the data structure of an artifact.
 }
 ```
 
+## 2.2 Overriding Fields
+
+When defining a navigation item that extends a base type (e.g., `user_needs` extends `requirement_base`), you can override specific field attributes.
+
+**To remove a field** that exists in the base type, set its `type` to `null` in the override.
+
+```json
+"fields": {
+    "id": { "prefix": "USR" },     // Updates prefix
+    "unwanted_field": { "type": null } // Removes this field
+}
+```
+
 ## 3. Trace Links
 
 Relationships are defined using `trace_outgoing` fields within artifact definitions.

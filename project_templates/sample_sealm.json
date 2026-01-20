@@ -6,7 +6,7 @@
                 "id": {
                     "unique": true,
                     "title": "ID",
-                    "prefix": "REQ"
+                    "prefix": "REQ-"
                 },
                 "description": {
                     "type": "multiline_text",
@@ -37,6 +37,7 @@
                     "type": "trace_outgoing",
                     "style": "picker",
                     "many": true,
+                    "optional": true,
                     "title": "Parents",
                     "target": "requirement_base",
                     "edge_type": "satisfies"
@@ -271,7 +272,7 @@
                 "id": {
                     "unique": true,
                     "title": "ID",
-                    "prefix": "RES"
+                    "prefix": "RES-"
                 },
                 "title": {
                     "type": "text",
@@ -313,7 +314,10 @@
                     "title": "User Needs",
                     "fields": {
                         "id": {
-                            "prefix": "USR"
+                            "prefix": "USR-"
+                        },
+                        "parents": {
+                            "type": null
                         }
                     },
                     "children": {
@@ -322,7 +326,7 @@
                             "title": "System Requirements",
                             "fields": {
                                 "id": {
-                                    "prefix": "SYS"
+                                    "prefix": "SYS-"
                                 },
                                 "parents": {
                                     "target": "user_needs"

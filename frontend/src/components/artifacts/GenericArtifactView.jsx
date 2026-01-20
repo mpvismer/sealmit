@@ -22,6 +22,10 @@ const deepMergeFields = (baseFields, overrideFields) => {
     // Copy base fields
     for (const [key, baseAttribs] of Object.entries(baseFields || {})) {
         if (overrideFields?.[key]) {
+            // If override explicitly sets type to null, it means "remove this field"
+            if (overrideFields[key].type === null) {
+                continue;
+            }
             // Merge individual field attributes
             merged[key] = { ...baseAttribs, ...overrideFields[key] };
         } else {
@@ -31,6 +35,10 @@ const deepMergeFields = (baseFields, overrideFields) => {
     // Add any new fields from overrides not in base
     for (const [key, overrideAttribs] of Object.entries(overrideFields || {})) {
         if (!merged[key]) {
+            // Don't add if type is null
+            if (overrideAttribs.type === null) {
+                continue;
+            }
             merged[key] = { ...overrideAttribs };
         }
     }
@@ -70,9 +78,19 @@ const GenericArtifactView = () => {
         const incoming = [];
         // Scan all artifacts for trace_outgoing fields that point to targetId
         Object.entries(artifacts).forEach(([typeKey, typeArtifacts]) => {
+            // Resolve definition for this typeKey (could be a nav item key or a base def key)
+            let typeDef = config.definitions[typeKey];
+            if (!typeDef) {
+                // Try to find in navigation to get overrides/base type
+                const navItem = findNavItem(config.project_navigation, typeKey);
+                if (navItem) {
+                    typeDef = resolveTypeDefinition(typeKey, navItem, config.definitions);
+                }
+            }
+
+            if (!typeDef?.fields) return;
+
             Object.values(typeArtifacts).forEach(art => {
-                const typeDef = config.definitions[art.type || typeKey];
-                if (!typeDef?.fields) return;
                 Object.entries(typeDef.fields).forEach(([fieldKey, fieldDef]) => {
                     if (fieldDef.type === 'trace_outgoing') {
                         const val = art.fields?.[fieldKey];
