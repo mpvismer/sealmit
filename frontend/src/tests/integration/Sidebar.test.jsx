@@ -118,12 +118,6 @@ describe('Sidebar - Navigation', () => {
         expect(screen.getByText('Overview')).toBeInTheDocument();
     });
 
-    it('renders Settings link', () => {
-        renderSidebar();
-
-        expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
-
     it('renders dynamic navigation items from config', () => {
         renderSidebar();
 

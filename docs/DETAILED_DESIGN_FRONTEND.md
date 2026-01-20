@@ -60,9 +60,6 @@ frontend/
 │   │   ├── verification/    # Verification activities
 │   │   │   ├── VerificationView.jsx
 │   │   │   └── VerificationView.css
-│   │   └── settings/        # Project settings
-│   │       ├── ProjectSettings.jsx
-│   │       └── ProjectSettings.css
 │   ├── components/common/   # Reusable common components
 │   │   ├── TracePicker.jsx  # Artifact selection and linking
 │   │   ├── TracePicker.css
@@ -89,8 +86,7 @@ App (Router - src/core/App.jsx)
     │   └── ProjectDashboard (/project/:projectName/*, src/pages/dashboard/ProjectDashboard.jsx)
     │       ├── RequirementsView (src/pages/requirements/RequirementsView.jsx)
     │       ├── RiskView (src/pages/risks/RiskView.jsx)
-    │       ├── VerificationView (src/pages/verification/VerificationView.jsx)
-    │       └── ProjectSettings (src/pages/settings/ProjectSettings.jsx)
+    │       └── VerificationView (src/pages/verification/VerificationView.jsx)
     └── Assistant (Floating, src/components/ai/Assistant.jsx)
 ```
 
@@ -288,6 +284,11 @@ const handleCreateProject = async (e) => {
   - Reads `config.definitions[type].fields`.
   - For each field, renders the appropriate input (Text, Select, Textarea).
   - Handles validation based on field definition (required, etc.).
+  - **Trace Fields**: For `trace_outgoing` and `trace_incoming` types:
+    - `style: "picker"` - Renders popup-based TracePicker with search functionality
+    - `style: "list"` (default) - Renders multi-select HTML element
+    - `many: true` (default) - Allow multiple selections
+    - `many: false` - Single selection mode (popup auto-closes after selection)
 
 
 #### 5.4.1 TracePicker
@@ -834,14 +835,6 @@ The following components are **fully implemented** and align with REQUIREMENTS.m
     - **VERIFIES**: Link Activity -> Requirement
     - **EXECUTES**: Auto-link Result -> Activity on creation
 - **Requirements**: FR-VER-001 through FR-VER-015, FR-UI-004, FR-UI-005
-
-#### ProjectSettings Component
-- ✅ Traceability Rules (Single Parent, Orphan Prevention)
-- ✅ Requirement Levels Management
-- ✅ Artifact Categories Management
-- ✅ Hazard Types Management
-- **Requirements**: FR-ADM-001, FR-RISK-002
-- **Requirements**: FR-AI-001, FR-AI-002 (partial), FR-AI-005
 
 ### 14.2 ⏳ Planned (Advanced Features)
 

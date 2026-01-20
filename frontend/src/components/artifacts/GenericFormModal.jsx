@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useProject } from '../../contexts/ProjectContext';
 import FormModal from '../common/FormModal';
+import TracePicker from '../common/TracePicker';
 import './GenericFormModal.css';
+
 
 const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) => {
     const { config, artifacts } = useProject();
@@ -143,36 +145,66 @@ const GenericFormModal = ({ definition, type, initialData, onSave, onCancel }) =
                         </select>
                     </div>
                 );
-            case 'trace_outgoing':
             case 'trace_incoming':
+                // trace_incoming is view-only - shown via action button, not in forms
+                return null;
+            case 'trace_outgoing':
                 // Resolve candidate artifacts
-                let candidateType = null;
-                if (fieldType === 'trace_outgoing') {
-                    candidateType = fieldDef.target;
-                } else {
-                    candidateType = fieldDef.source;
-                }
+                let candidateType = fieldDef.target;
 
                 const candidateTypes = Array.isArray(candidateType) ? candidateType : [candidateType];
 
                 // Get artifacts for candidate types from nested structure
                 const currentId = initialData?.fields?.id;
                 const options = [];
+                const artifactMap = {}; // For TracePicker: id -> artifact
                 candidateTypes.forEach(cType => {
                     const typeArtifacts = artifacts?.[cType] || {};
                     Object.values(typeArtifacts).forEach(a => {
                         if (a.fields?.id !== currentId) {
                             options.push(a);
+                            artifactMap[a.fields?.id] = a;
                         }
                     });
                 });
 
+                // Use picker style if specified
+                const usePicker = fieldDef.style === 'picker';
+                const allowMany = fieldDef.many !== false; // Default to true if not specified
+                const selectedIds = Array.isArray(value) ? value : (value ? [value] : []);
+
+                if (usePicker) {
+                    return (
+                        <div key={key} className="form-group">
+                            <TracePicker
+                                artifacts={artifactMap}
+                                selectedIds={selectedIds}
+                                onAdd={(id) => {
+                                    if (allowMany) {
+                                        handleChange(key, [...selectedIds, id]);
+                                    } else {
+                                        handleChange(key, [id]);
+                                    }
+                                }}
+                                onRemove={(id) => {
+                                    handleChange(key, selectedIds.filter(sid => sid !== id));
+                                }}
+                                allowedTypes={candidateTypes}
+                                label={label + (isRequired ? ' *' : '')}
+                                placeholder={`Search ${label.toLowerCase()}...`}
+                                many={allowMany}
+                            />
+                        </div>
+                    );
+                }
+
+                // Default: multi-select list
                 return (
                     <div key={key} className="form-group">
                         <label>{label}{requiredMark} (Link)</label>
                         <select
                             multiple
-                            value={Array.isArray(value) ? value : (value ? [value] : [])}
+                            value={selectedIds}
                             onChange={e => handleMultiChange(key, e)}
                             className="multi-select"
                         >

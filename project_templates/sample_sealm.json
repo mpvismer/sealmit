@@ -35,21 +35,11 @@
                 },
                 "parents": {
                     "type": "trace_outgoing",
+                    "style": "picker",
+                    "many": true,
                     "title": "Parents",
                     "target": "requirement_base",
                     "edge_type": "satisfies"
-                },
-                "children": {
-                    "type": "trace_incoming",
-                    "title": "Children",
-                    "source": "requirement_base",
-                    "edge_type": "satisfies"
-                },
-                "verification": {
-                    "type": "trace_incoming",
-                    "title": "Verification",
-                    "source": "verification_activity_def",
-                    "edge_type": "verifies"
                 }
             }
         },
@@ -100,15 +90,6 @@
                         "Frequent"
                     ]
                 },
-                "causes": {
-                    "type": "trace_incoming",
-                    "title": "Causes",
-                    "source": [
-                        "risk_cause_def",
-                        "risk_hazard_def"
-                    ],
-                    "edge_type": "causes"
-                },
                 "harms": {
                     "type": "trace_outgoing",
                     "title": "Harms",
@@ -117,18 +98,6 @@
                         "risk_hazard_def"
                     ],
                     "edge_type": "causes"
-                },
-                "mitigations": {
-                    "type": "trace_incoming",
-                    "title": "Mitigations",
-                    "source": "requirement_base",
-                    "edge_type": "mitigates"
-                },
-                "risks": {
-                    "type": "trace_incoming",
-                    "title": "Risks",
-                    "source": "risk_record_def",
-                    "edge_type": "risk_link_hazard"
                 }
             }
         },
@@ -163,12 +132,6 @@
                     "title": "Hazards",
                     "target": "risk_hazard_def",
                     "edge_type": "causes"
-                },
-                "risks": {
-                    "type": "trace_incoming",
-                    "title": "Risks",
-                    "source": "risk_record_def",
-                    "edge_type": "risk_link_cause"
                 }
             }
         },
@@ -201,18 +164,6 @@
                 "notes": {
                     "type": "multiline_text",
                     "title": "Notes"
-                },
-                "hazards": {
-                    "type": "trace_incoming",
-                    "title": "Hazards",
-                    "source": "risk_hazard_def",
-                    "edge_type": "causes"
-                },
-                "risks": {
-                    "type": "trace_incoming",
-                    "title": "Risks",
-                    "source": "risk_record_def",
-                    "edge_type": "risk_link_harm"
                 }
             }
         },
@@ -311,12 +262,6 @@
                     "title": "Verifies",
                     "target": "requirement_base",
                     "edge_type": "verifies"
-                },
-                "results": {
-                    "type": "trace_incoming",
-                    "title": "Results",
-                    "source": "verification_result_def",
-                    "edge_type": "executes"
                 }
             }
         },
@@ -425,9 +370,5 @@
                 }
             }
         }
-    },
-    "settings": {
-        "enforce_single_parent": false,
-        "prevent_orphans_at_lower_levels": false
     }
 }

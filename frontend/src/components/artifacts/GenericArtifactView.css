@@ -159,3 +159,85 @@
     /* Danger color transparent */
     color: var(--color-danger);
 }
+
+/* Incoming Traces Popup */
+.incoming-traces-popup {
+    position: absolute;
+    left: 52px;
+    top: 0;
+    min-width: 280px;
+    max-width: 400px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-lg);
+    z-index: 100;
+}
+
+.incoming-traces-popup .popup-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--spacing-2) var(--spacing-3);
+    background: var(--color-background-subtle);
+    border-bottom: 1px solid var(--color-border);
+    font-weight: 600;
+    font-size: var(--font-size-sm);
+}
+
+.incoming-traces-popup .popup-header button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1.2rem;
+    color: var(--color-text-tertiary);
+}
+
+.incoming-traces-popup .popup-content {
+    padding: var(--spacing-2);
+    max-height: 250px;
+    overflow-y: auto;
+}
+
+.incoming-traces-popup .empty-traces {
+    color: var(--color-text-tertiary);
+    font-size: var(--font-size-sm);
+    padding: var(--spacing-2);
+    text-align: center;
+}
+
+.incoming-traces-popup .trace-item {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+    padding: var(--spacing-2);
+    border-bottom: 1px solid var(--color-border);
+    font-size: var(--font-size-sm);
+}
+
+.incoming-traces-popup .trace-item:last-child {
+    border-bottom: none;
+}
+
+.incoming-traces-popup .trace-source {
+    font-family: monospace;
+    font-size: var(--font-size-xs);
+    background: var(--color-background-subtle);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.incoming-traces-popup .trace-title {
+    flex: 1;
+    color: var(--color-text-primary);
+}
+
+.incoming-traces-popup .trace-edge {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-tertiary);
+    font-style: italic;
+}
+
+.card-actions-column {
+    position: relative;
+}

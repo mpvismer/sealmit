@@ -5,7 +5,6 @@ import './ProjectDashboard.css';
 import { ProjectProvider } from '../../contexts/ProjectContext';
 import Sidebar from '../../components/layout/Sidebar';
 import GenericArtifactView from '../../components/artifacts/GenericArtifactView';
-import ProjectSettings from '../settings/ProjectSettings';
 
 function ProjectDashboard() {
     const { projectName } = useParams();
@@ -40,8 +39,6 @@ function ProjectDashboard() {
 
                         {/* Dynamic Generic Route for all artifact views */}
                         <Route path="view/:viewId" element={<GenericArtifactView />} />
-
-                        <Route path="settings" element={<ProjectSettings />} />
                     </Routes>
                 </main>
             </div>

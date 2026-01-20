@@ -4,14 +4,13 @@ The `project.json` file (internally managed as `sample_sealm.json` for templates
 
 ## 1. Structure Overview
 
-The configuration file consists of four main sections:
+The configuration file consists of three main sections:
 
 ```json
 {
   "definitions": { ... },
   "trace_types": { ... },
-  "project_navigation": { ... },
-  "settings": { ... }
+  "project_navigation": { ... }
 }
 ```
 
@@ -37,8 +36,7 @@ Fields define the data structure of an artifact.
 | **Text** | `text` | - | Single-line text input. |
 | **Multiline** | `multiline_text` | - | Multi-line text area (e.g., description). |
 | **Select** | `select` | `options` (Array) | Dropdown menu with predefined options. |
-| **Trace Outgoing** | `trace_outgoing` | `target`, `edge_type` | Creates a link to another artifact. |
-| **Trace Incoming** | `trace_incoming` | `source`, `edge_type` | Displays links from other artifacts. |
+| **Trace Outgoing** | `trace_outgoing` | `target`, `edge_type`, `style`, `many` | Creates a link to another artifact. |
 
 #### Example
 ```json
@@ -55,12 +53,6 @@ Fields define the data structure of an artifact.
             "target": "requirement_system",
             "edge_type": "satisfies"
         },
-        "child_reqs": {
-            "type": "trace_incoming",
-            "title": "Children",
-            "source": "requirement_system",
-            "edge_type": "satisfies"
-        },
         "status": { 
             "type": "select", 
             "title": "Status", 
@@ -70,29 +62,37 @@ Fields define the data structure of an artifact.
 }
 ```
 
-## 3. Trace Links (`trace_outgoing` / `trace_incoming`)
+## 3. Trace Links
 
-Relationships are now directly defined within the artifact's fields, removing the need for a separate `trace_types` section.
+Relationships are defined using `trace_outgoing` fields within artifact definitions.
 
 ### Trace Outgoing (`trace_outgoing`)
 
 Defines a link that originates from this artifact pointing to another.
 
-| Property | Description |
-| :--- | :--- |
-| `type` | Must be `trace_outgoing`. |
-| `target` | The artifact type this field points to. |
-| `edge_type` | A unique string identifier for this relationship (e.g., `mitigates`, `satisfies`). This MUST match the `edge_type` in the corresponding incoming field. |
+| Property | Type | Description |
+| :--- | :--- | :--- |
+| `type` | String | Must be `trace_outgoing`. |
+| `target` | String or Array | The artifact type(s) this field points to. |
+| `edge_type` | String | A unique string identifier for this relationship (e.g., `mitigates`, `satisfies`). |
+| `style` | String | Optional. UI control style: `"picker"` (popup with search) or `"list"` (default, multi-select dropdown). |
+| `many` | Boolean | Optional. `true` (default) allows multiple selections, `false` restricts to single selection. |
 
-### Trace Incoming (`trace_incoming`)
+#### Picker Style Example
+```json
+"parents": {
+    "type": "trace_outgoing",
+    "title": "Parents",
+    "target": "requirement_base",
+    "edge_type": "satisfies",
+    "style": "picker",
+    "many": true
+}
+```
 
-Defines a read-only list of artifacts that point *to* this artifact.
+### Viewing Incoming Traces
 
-| Property | Description |
-| :--- | :--- |
-| `type` | Must be `trace_incoming`. |
-| `source` | The artifact type where the link originates. |
-| `edge_type` | Must match the `edge_type` of the outgoing field in the source artifact. |
+Incoming traces (artifacts that link TO this artifact) are not defined in the configuration. Instead, they are viewed via the **🔗 button** in each artifact card's action column. This button opens a popup showing all artifacts that have `trace_outgoing` links pointing to the current artifact.
 
 
 ## 4. Project Navigation (`project_navigation`)
@@ -120,20 +120,11 @@ Defines the sidebar menu structure and how artifacts are viewed.
 }
 ```
 
-## 5. Settings (`settings`)
-
-Global behavior configuration.
-
-| Setting | Type | Description |
-| :--- | :--- | :--- |
-| `enforce_single_parent` | Boolean | If true, artifacts can only have one outgoing trace of a specific type. |
-| `prevent_orphans_at_lower_levels` | Boolean | If true, validation warns about artifacts missing parents. |
-
-## 6. Project Templates
+## 5. Project Templates
 
 A project template is simply a JSON file (matching the structure of `project.json`) located in the `project_templates/` directory.
 
 When creating a new project using a template:
-1. The `definitions`, `trace_types` (if present, though now deprecated favor of fields), `project_navigation`, and `settings` are copied from the template.
-2. The user can override these settings via the Create Project API if needed.
-3. Common templates (e.g., "Medical Device", "Aerospace") can be pre-configured with industry-standard artifact types and traceability rules.
+1. The `definitions`, `trace_types` (if present, though deprecated in favor of fields), and `project_navigation` are copied from the template.
+2. Common templates (e.g., "Medical Device", "Aerospace") can be pre-configured with industry-standard artifact types and traceability rules.
+

@@ -63,6 +63,35 @@ const GenericArtifactView = () => {
     const { config, artifacts, refreshProject } = useProject();
     const [showModal, setShowModal] = useState(false);
     const [editingArtifact, setEditingArtifact] = useState(null);
+    const [incomingTracesFor, setIncomingTracesFor] = useState(null); // artifact ID to show incoming traces for
+
+    // Find all incoming traces for a given artifact ID
+    const findIncomingTraces = (targetId) => {
+        const incoming = [];
+        // Scan all artifacts for trace_outgoing fields that point to targetId
+        Object.entries(artifacts).forEach(([typeKey, typeArtifacts]) => {
+            Object.values(typeArtifacts).forEach(art => {
+                const typeDef = config.definitions[art.type || typeKey];
+                if (!typeDef?.fields) return;
+                Object.entries(typeDef.fields).forEach(([fieldKey, fieldDef]) => {
+                    if (fieldDef.type === 'trace_outgoing') {
+                        const val = art.fields?.[fieldKey];
+                        const ids = Array.isArray(val) ? val : (val ? [val] : []);
+                        if (ids.includes(targetId)) {
+                            incoming.push({
+                                sourceId: art.fields?.id,
+                                sourceTitle: art.fields?.title || art.fields?.description || art.fields?.id,
+                                sourceType: art.type || typeKey,
+                                edgeType: fieldDef.edge_type,
+                                fieldTitle: fieldDef.title || fieldKey
+                            });
+                        }
+                    }
+                });
+            });
+        });
+        return incoming;
+    };
 
     const navItem = findNavItem(config.project_navigation, viewId);
 
@@ -216,6 +245,34 @@ const GenericArtifactView = () => {
                                 <div className="card-actions-column">
                                     <button className="btn-icon" onClick={() => handleEdit(art)} title="Edit">✏️</button>
                                     <button className="btn-icon btn-danger-icon" onClick={() => handleDelete(artId)} title="Delete">🗑️</button>
+                                    <button
+                                        className="btn-icon"
+                                        onClick={() => setIncomingTracesFor(incomingTracesFor === artId ? null : artId)}
+                                        title="View Incoming Traces"
+                                    >🔗</button>
+                                    {incomingTracesFor === artId && (
+                                        <div className="incoming-traces-popup">
+                                            <div className="popup-header">
+                                                <span>Incoming Traces</span>
+                                                <button onClick={() => setIncomingTracesFor(null)}>×</button>
+                                            </div>
+                                            <div className="popup-content">
+                                                {(() => {
+                                                    const traces = findIncomingTraces(artId);
+                                                    if (traces.length === 0) {
+                                                        return <div className="empty-traces">No incoming traces</div>;
+                                                    }
+                                                    return traces.map((t, i) => (
+                                                        <div key={i} className="trace-item">
+                                                            <span className="trace-source">{t.sourceId}</span>
+                                                            <span className="trace-title">{t.sourceTitle}</span>
+                                                            <span className="trace-edge">{t.edgeType}</span>
+                                                        </div>
+                                                    ));
+                                                })()}
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="card-content">
                                     <div className="card-header-line">

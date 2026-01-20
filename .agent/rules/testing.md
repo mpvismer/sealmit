@@ -1,10 +1,11 @@
 ---
 trigger: always_on
-glob: "*"
 description: Enforce testing strategy
 ---
+
 # Testing Strategy (CRITICAL)
 
+- Always update or add integrations tests where possible.
 - **NO Unit Tests**: Explicitly exclude unit testing.
 - **Backend Integration**: Use `uv run pytest tests/integration/`. Focus on API contract, data persistence, and error handling.
 - **Frontend Integration**: Use `npx vitest run`. Focus on design compliance, routing, and data flow.

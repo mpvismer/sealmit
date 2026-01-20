@@ -118,12 +118,6 @@ const Sidebar = () => {
                     ))}
 
                     <li className="nav-divider"></li>
-
-                    <li className="nav-item">
-                        <NavLink to={`/project/${projectName}/settings`} className={({ isActive }) => isActive ? 'active' : ''}>
-                            Settings
-                        </NavLink>
-                    </li>
                 </ul>
             </nav>
 

@@ -1,12 +1,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
 :root {
-  /* Color Palette - Modern & Vibrant */
-  --primary: #6366f1;
-  --primary-dark: #4f46e5;
-  --primary-light: #818cf8;
-  --secondary: #8b5cf6;
-  --accent: #ec4899;
+  /* Color Palette - Modern & Vibrant (SEALMit Blue & Teal) */
+  --primary: #0056D2;
+  /* Deep Tech Blue */
+  --primary-dark: #0044A5;
+  --primary-light: #4D89E0;
+  --secondary: #00A699;
+  /* Safety Teal */
+  --accent: #00A699;
+  /* Teal as accent */
 
   /* Neutrals */
   --bg-primary: #ffffff;
@@ -87,7 +90,7 @@
 
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: linear-gradient(135deg, #f8fafc 0%, #e0e7ff 100%);
+  background: linear-gradient(135deg, #f8fafc 0%, #e6f0ff 100%);
   color: var(--text-primary);
   line-height: 1.6;
   min-height: 100vh;
